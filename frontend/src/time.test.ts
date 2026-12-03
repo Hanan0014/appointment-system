@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest'
-import { addDays, formatClinicDate, formatClinicTime, todayInClinic } from './time'
+import {
+  addDays,
+  formatClinicDate,
+  formatClinicTime,
+  formatDay,
+  isDate,
+  todayInClinic,
+} from './time'
 
 test('shows Melbourne time in summer and winter', () => {
   expect(formatClinicTime('2026-12-06T22:00:00Z')).toBe('9:00 am')
@@ -27,4 +34,16 @@ test('adds days across months, years and clock changes', () => {
   expect(addDays('2027-04-04', 1)).toBe('2027-04-05')
   expect(addDays('2026-10-04', 1)).toBe('2026-10-05')
   expect(addDays('2028-02-28', 1)).toBe('2028-02-29')
+})
+
+test('spells out a calendar date without moving it', () => {
+  expect(formatDay('2026-12-07')).toBe('Monday, 7 December 2026')
+  expect(formatDay('2026-07-06')).toBe('Monday, 6 July 2026')
+})
+
+test('accepts only real dates the API supports', () => {
+  expect(isDate('2026-12-07')).toBe(true)
+  for (const bad of ['', 'abc', '2026-02-31', '1999-12-31', '2101-01-01', '20261-01-01']) {
+    expect(isDate(bad)).toBe(false)
+  }
 })

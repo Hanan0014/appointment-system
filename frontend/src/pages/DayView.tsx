@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, ApiError } from '../api'
 import AppointmentCard from '../components/AppointmentCard'
-import BookDialog from '../components/BookDialog'
-import { addDays, formatClinicDate, todayInClinic } from '../time'
+import AssistantBox from '../components/AssistantBox'
+import BookDialog, { type BookingStart } from '../components/BookDialog'
+import { addDays, formatDay, isDate, todayInClinic } from '../time'
 import type { Appointment, Doctor } from '../types'
 
 type Day = { date: string; doctors: Doctor[]; appointments: Appointment[]; now: number }
-type Dialog = { kind: 'book' } | { kind: 'move'; appointment: Appointment }
+type Dialog = { kind: 'book'; start: BookingStart } | { kind: 'move'; appointment: Appointment }
 
 export default function DayView() {
   // The date lives in the URL, so reload and the back button work.
@@ -20,6 +21,7 @@ export default function DayView() {
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [saves, setSaves] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,23 +50,31 @@ export default function DayView() {
       (doctor.active || current.appointments.some((a) => a.doctor_id === doctor.id)),
   )
   const today = todayInClinic()
+  const bookingDate = date < today ? today : date
 
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">{titleFor(date)}</h1>
+          <h1 className="text-2xl font-semibold text-slate-900">{formatDay(date)}</h1>
           <p className="text-sm text-slate-600">All times are Melbourne time.</p>
         </div>
         <button
           type="button"
           className="button"
           disabled={!current}
-          onClick={() => setDialog({ kind: 'book' })}
+          onClick={() => setDialog({ kind: 'book', start: { doctorId, date: bookingDate } })}
         >
           Book appointment
         </button>
       </div>
+
+      {/* A new key after each booking clears the box, because its times are out of date. */}
+      <AssistantBox
+        key={saves}
+        doctors={day?.doctors ?? []}
+        onBook={(start) => setDialog({ kind: 'book', start: { date: bookingDate, ...known(start) } })}
+      />
 
       <div className="mt-4 flex flex-wrap items-end gap-3 text-sm">
         <button type="button" className="button-plain" onClick={() => show(addDays(date, -1))}>
@@ -150,15 +160,12 @@ export default function DayView() {
       {dialog && day && (
         <BookDialog
           doctors={day.doctors}
-          initial={
-            dialog.kind === 'move'
-              ? startFrom(dialog.appointment)
-              : { doctorId, date: date < today ? today : date }
-          }
+          initial={dialog.kind === 'move' ? startFrom(dialog.appointment) : dialog.start}
           appointment={dialog.kind === 'move' ? dialog.appointment : undefined}
           onClose={() => setDialog(null)}
           onSaved={(saved) => {
             setDialog(null)
+            setSaves((n) => n + 1)
             // Go to the saved day, and drop a filter that would hide it.
             const hidden = doctorId !== 0 && doctorId !== saved.doctor_id
             show(todayInClinic(new Date(saved.start_at)), hidden ? 0 : doctorId)
@@ -170,16 +177,9 @@ export default function DayView() {
   )
 }
 
-/** Real dates only, inside the range the API accepts. */
-function isDate(text: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || text < '2000-01-01' || text > '2100-12-31') return false
-  const date = new Date(`${text}T00:00:00Z`)
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
-}
-
-function titleFor(date: string): string {
-  // Noon UTC is the same calendar day in Melbourne all year.
-  return formatClinicDate(`${date}T12:00:00Z`)
+/** Drop undefined values, so they do not replace the defaults. */
+function known(start: BookingStart): BookingStart {
+  return Object.fromEntries(Object.entries(start).filter(([, value]) => value !== undefined))
 }
 
 function startFrom(appointment: Appointment) {

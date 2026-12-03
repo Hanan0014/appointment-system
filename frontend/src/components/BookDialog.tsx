@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { api, ApiError } from '../api'
-import { formatClinicTime, todayInClinic } from '../time'
+import { formatClinicTime, formatDay, isDate, todayInClinic } from '../time'
 import type { Appointment, Doctor, Patient } from '../types'
 import PatientPicker from './PatientPicker'
 
@@ -38,7 +38,7 @@ export default function BookDialog({ doctors, initial = {}, appointment, onClose
 
   // Remember which request the slots answer, so old slots are never shown for new choices.
   const slotsUrl =
-    doctorId && date
+    doctorId && isDate(date)
       ? `/doctors/${doctorId}/availability?date=${date}&duration=${duration}` +
         (appointment ? `&exclude_appointment_id=${appointment.id}` : '')
       : ''
@@ -149,6 +149,9 @@ export default function BookDialog({ doctors, initial = {}, appointment, onClose
             </select>
           </label>
         </div>
+
+        {/* Spelled out, because 04/12 and 12/04 are easy to mix up. */}
+        {isDate(date) && <p className="text-sm font-medium text-slate-900">{formatDay(date)}</p>}
 
         <fieldset>
           <legend className="label">Time (Melbourne)</legend>

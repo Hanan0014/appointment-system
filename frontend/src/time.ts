@@ -45,3 +45,16 @@ export function addDays(ymd: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days)
   return date.toISOString().slice(0, 10)
 }
+
+/** "2026-12-07" becomes "Monday, 7 December 2026". */
+export function formatDay(ymd: string): string {
+  // Noon UTC is the same calendar day in Melbourne all year.
+  return formatClinicDate(`${ymd}T12:00:00Z`)
+}
+
+/** Real dates only, inside the range the API accepts. */
+export function isDate(text: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text) || text < '2000-01-01' || text > '2100-12-31') return false
+  const date = new Date(`${text}T00:00:00Z`)
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
+}
