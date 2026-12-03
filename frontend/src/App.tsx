@@ -2,17 +2,9 @@ import { Navigate, Route, Routes } from 'react-router'
 import { RequireAuth } from './auth'
 import Layout from './components/Layout'
 import DayView from './pages/DayView'
+import Doctors from './pages/Doctors'
 import Login from './pages/Login'
-
-// Replaced by the real pages in the next steps.
-function Placeholder({ title }: { title: string }) {
-  return (
-    <>
-      <h1 className="text-2xl font-semibold text-slate-900">{title}</h1>
-      <p className="mt-4 text-sm text-slate-600">This page is not built yet.</p>
-    </>
-  )
-}
+import Patients from './pages/Patients'
 
 export default function App() {
   return (
@@ -26,8 +18,8 @@ export default function App() {
         }
       >
         <Route index element={<DayView />} />
-        <Route path="doctors" element={<Placeholder title="Doctors" />} />
-        <Route path="patients" element={<Placeholder title="Patients" />} />
+        <Route path="doctors" element={<Doctors />} />
+        <Route path="patients" element={<Patients />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
