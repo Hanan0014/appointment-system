@@ -1,0 +1,111 @@
+"""Shapes of API requests and responses."""
+
+from datetime import UTC, date, datetime, time
+from typing import Annotated, Self
+
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PlainSerializer,
+    StringConstraints,
+    model_validator,
+)
+
+from app.services.booking import ALLOWED_DURATIONS, SLOT_MINUTES
+
+
+def _no_null_characters(value: str) -> str:
+    if "\x00" in value:  # Postgres cannot store them
+        raise ValueError("Null characters are not allowed")
+    return value
+
+
+def _allowed_duration(value: int) -> int:
+    if value not in ALLOWED_DURATIONS:
+        raise ValueError("Duration must be 15, 30, 45 or 60 minutes")
+    return value
+
+
+def _on_grid(value: time) -> time:
+    if value.tzinfo or value.minute % SLOT_MINUTES or value.second or value.microsecond:
+        raise ValueError("Use a clinic time on a 15-minute boundary, such as 09:15")
+    return value
+
+
+def _format_utc(value: datetime) -> str:
+    """Add the Z that tells browsers this is UTC, not local time."""
+    return value.replace(tzinfo=UTC).isoformat().replace("+00:00", "Z")
+
+
+# The upper limit is the largest id a Postgres integer column can hold.
+Id = Annotated[int, Field(ge=1, le=2**31 - 1)]
+Text = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    AfterValidator(_no_null_characters),
+]
+Duration = Annotated[int, AfterValidator(_allowed_duration)]
+# A sensible range, so date arithmetic can never overflow.
+ClinicDate = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2100, 12, 31))]
+# The formats below apply to JSON only, so Python code still gets real times.
+ClinicTime = Annotated[
+    time,
+    AfterValidator(_on_grid),
+    PlainSerializer(lambda value: value.strftime("%H:%M"), when_used="json"),
+]
+UtcOutput = Annotated[datetime, PlainSerializer(_format_utc, when_used="json")]
+
+
+class Output(BaseModel):
+    """Base for responses that are read straight from database rows."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DoctorCreate(BaseModel):
+    name: Text
+    specialty: Text
+
+
+class DoctorUpdate(BaseModel):
+    """Leave a field out to keep it. The defaults are never saved."""
+
+    name: Text = ""
+    specialty: Text = ""
+    active: bool = True
+
+
+class DoctorOut(Output):
+    id: int
+    name: str
+    specialty: str
+    active: bool
+
+
+class HoursBlock(Output):
+    weekday: int = Field(ge=0, le=6)  # 0 is Monday
+    start_time: ClinicTime
+    end_time: ClinicTime
+
+    @model_validator(mode="after")
+    def end_after_start(self) -> Self:
+        if self.end_time <= self.start_time:
+            raise ValueError("End time must be after start time")
+        return self
+
+
+def _no_overlaps(blocks: list[HoursBlock]) -> list[HoursBlock]:
+    ordered = sorted(blocks, key=lambda b: (b.weekday, b.start_time))
+    for first, second in zip(ordered, ordered[1:]):
+        if first.weekday == second.weekday and second.start_time < first.end_time:
+            raise ValueError("Working hours on the same day must not overlap")
+    return ordered
+
+
+WeeklyHours = Annotated[list[HoursBlock], Field(max_length=100), AfterValidator(_no_overlaps)]
+
+
+class Availability(BaseModel):
+    slots: list[UtcOutput]

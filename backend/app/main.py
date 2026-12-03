@@ -9,7 +9,8 @@ from fastapi.responses import JSONResponse
 from app import models  # noqa: F401  (registers the tables on Base)
 from app.config import settings
 from app.db import Base, engine
-from app.routers import auth
+from app.routers import auth, doctors
+from app.services.booking import BookingError, NotFoundError
 
 
 @asynccontextmanager
@@ -32,6 +33,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(doctors.router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -39,6 +41,16 @@ def validation_error(_request: Request, error: RequestValidationError) -> JSONRe
     """Like FastAPI's 422, but without repeating the input, which may be a password."""
     detail = [{key: item[key] for key in ("loc", "msg", "type")} for item in error.errors()]
     return JSONResponse({"detail": detail}, status_code=422)
+
+
+@app.exception_handler(BookingError)
+def booking_error(_request: Request, error: BookingError) -> JSONResponse:
+    return JSONResponse({"detail": error.message}, status_code=409)
+
+
+@app.exception_handler(NotFoundError)
+def not_found_error(_request: Request, error: NotFoundError) -> JSONResponse:
+    return JSONResponse({"detail": error.message}, status_code=404)
 
 
 @app.get("/health")
