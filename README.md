@@ -9,6 +9,7 @@ Built as a pre-screening assessment for an AI Engineering Intern role.
 ## Contents
 
 - [The problem](#the-problem)
+- [Business value](#business-value)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Data model](#data-model)
@@ -27,6 +28,38 @@ Built as a pre-screening assessment for an AI Engineering Intern role.
 ## The problem
 
 A receptionist needs to know quickly when a doctor is free, and must not give the same time to two patients. The system checks working hours and existing appointments before every booking and explains why when a booking is refused.
+
+## Business value
+
+The system is designed to protect a clinic's most limited resource: doctors' time. The benefits below are expected, and have not been measured in a real clinic.
+
+| Clinic problem | How the system helps | Expected benefit |
+|---|---|---|
+| Two patients are given the same time | Checks for doctor and patient clashes | Fewer complaints and less rearranging |
+| Patients wait while staff search for a time | Shows free slots for the chosen doctor and date | Shorter booking calls |
+| Cancelled slots stay empty | Makes the slot available again straight away | More chances to fill it |
+| Appointments are made outside working hours | Checks the doctor's hours on every booking | Less disruption for doctors |
+| A patient needs a specialty, not a certain doctor | The assistant searches all matching active doctors | Easier to find a suitable time |
+
+Reliable booking provides most of the value. The AI assistant makes spoken-style requests easier to enter, and the normal form remains available for simple bookings.
+
+A clinic could measure success by:
+
+- average time per booking, comparing the form with the assistant
+- share of available slots filled
+- cancelled slots that are rebooked
+- double-bookings per month, with a target of zero
+- how often receptionists correct the assistant
+
+### What it doesn't do yet
+
+This version is not expected to reduce no-shows or bring in new patients on its own. These additions could help a clinic grow, and are left for future work:
+
+- **SMS reminders**, to reduce missed appointments
+- **A waiting list**, to offer cancelled slots automatically
+- **Patient self-booking**, available after hours
+- **Reports**, showing busy times and empty slots
+- **Integration** with the practice software a clinic already uses
 
 ## Features
 
