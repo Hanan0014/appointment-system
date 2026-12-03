@@ -3,6 +3,7 @@
 from datetime import date, datetime, timedelta
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.clock import day_bounds_utc, local_to_utc, utc_now, utc_to_local
@@ -99,6 +100,7 @@ def book(
     reason: str,
     now: datetime | None = None,
 ) -> Appointment:
+    _lock_people(db, doctor_id, patient_id)
     validate_booking(db, doctor_id, patient_id, start_at, duration_min, now=now)
     appointment = Appointment(
         doctor_id=doctor_id,
@@ -108,7 +110,7 @@ def book(
         reason=reason,
     )
     db.add(appointment)
-    db.commit()
+    _commit_booking(db)
     return appointment
 
 
@@ -119,6 +121,11 @@ def reschedule(
     duration_min: int,
     now: datetime | None = None,
 ) -> Appointment:
+    # Doctor and patient never change, so it is safe to read them before locking.
+    unlocked = db.get(Appointment, appointment_id)
+    if unlocked is None:
+        raise NotFoundError("Appointment not found.")
+    _lock_people(db, unlocked.doctor_id, unlocked.patient_id)
     appointment = _get_booked(db, appointment_id)
     validate_booking(
         db,
@@ -131,7 +138,7 @@ def reschedule(
     )
     appointment.start_at = start_at
     appointment.end_at = start_at + timedelta(minutes=duration_min)
-    db.commit()
+    _commit_booking(db)
     return appointment
 
 
@@ -153,12 +160,34 @@ def complete(db: Session, appointment_id: int, now: datetime | None = None) -> A
 
 
 def _get_booked(db: Session, appointment_id: int) -> Appointment:
-    appointment = db.get(Appointment, appointment_id)
+    """Lock the appointment and re-read it, so a stale status is never trusted."""
+    appointment = db.get(
+        Appointment, appointment_id, with_for_update=True, populate_existing=True
+    )
     if appointment is None:
         raise NotFoundError("Appointment not found.")
     if appointment.status != "booked":
         raise BookingError(f"This appointment is already {appointment.status}.")
     return appointment
+
+
+def _lock_people(db: Session, doctor_id: int, patient_id: int) -> None:
+    """Make other bookings for this doctor or patient wait until we commit.
+
+    Always doctor then patient, so two requests cannot wait on each other.
+    Postgres only: SQLite ignores FOR UPDATE.
+    """
+    for model, id in ((Doctor, doctor_id), (Patient, patient_id)):
+        db.get(model, id, with_for_update=True, populate_existing=True)
+
+
+def _commit_booking(db: Session) -> None:
+    try:
+        db.commit()
+    except IntegrityError as error:
+        # The unique index caught another request that saved this start first.
+        db.rollback()
+        raise BookingError("That slot was just taken.") from error
 
 
 def _get_doctor(db: Session, doctor_id: int) -> Doctor:
