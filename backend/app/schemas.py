@@ -1,5 +1,6 @@
 """Shapes of API requests and responses."""
 
+import re
 from datetime import UTC, date, datetime, time
 from typing import Annotated, Self
 
@@ -21,6 +22,19 @@ from app.services.booking import ALLOWED_DURATIONS, SLOT_MINUTES
 def no_null_characters(value: str) -> str:
     if "\x00" in value:  # Postgres cannot store them
         raise ValueError("Null characters are not allowed")
+    return value
+
+
+def _not_blank(value: str) -> str:
+    if not value:
+        raise ValueError("Cannot be blank")
+    return value
+
+
+def _looks_like_email(value: str) -> str:
+    # A simple check for typing mistakes. Only sending an email can prove it is real.
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", value):
+        raise ValueError("Enter a valid email address")
     return value
 
 
@@ -58,9 +72,11 @@ def _format_utc(value: datetime) -> str:
 Id = Annotated[int, Field(ge=1, le=2**31 - 1)]
 Text = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    StringConstraints(strip_whitespace=True, max_length=200),
+    AfterValidator(_not_blank),
     AfterValidator(no_null_characters),
 ]
+Email = Annotated[Text, AfterValidator(_looks_like_email)]
 SearchText = Annotated[
     str,
     StringConstraints(strip_whitespace=True, max_length=200),
@@ -138,7 +154,7 @@ class PatientCreate(BaseModel):
     full_name: Text
     phone: Text
     date_of_birth: BirthDate
-    email: Text | None = None
+    email: Email | None = None
 
 
 class PatientUpdate(BaseModel):
@@ -147,7 +163,7 @@ class PatientUpdate(BaseModel):
     full_name: Text = ""
     phone: Text = ""
     date_of_birth: BirthDate = date(1900, 1, 1)
-    email: Text | None = None
+    email: Email | None = None
 
 
 class PatientOut(Output):

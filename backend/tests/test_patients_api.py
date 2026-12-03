@@ -63,6 +63,10 @@ def test_search_is_sorted_and_limited_to_20(auth_client):
         {"date_of_birth": "0001-01-01"},
         {"date_of_birth": "not a date"},
         {"email": " "},
+        {"email": "not-an-email"},
+        {"email": "a@b"},
+        {"email": "two words@example.com"},
+        {"email": "a@b@example.com"},
         {"full_name": "a\x00"},
     ],
 )
@@ -77,3 +81,14 @@ def test_search_rejects_null_characters(auth_client):
 
 def test_unknown_patient_404(auth_client):
     assert auth_client.patch("/patients/999", json={"phone": "1"}).status_code == 404
+
+
+def test_blank_and_bad_email_messages_are_readable(auth_client):
+    body = {**NIMAL, "full_name": " ", "email": "bad"}
+    detail = auth_client.post("/patients", json=body).json()["detail"]
+
+    messages = {item["loc"][-1]: item["msg"] for item in detail}
+    assert messages == {
+        "full_name": "Value error, Cannot be blank",
+        "email": "Value error, Enter a valid email address",
+    }
