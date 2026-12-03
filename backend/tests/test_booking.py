@@ -275,6 +275,15 @@ def test_reschedule_excludes_itself(db, booked):
     assert booked.start_at == at(9, 15)
 
 
+def test_free_slots_can_ignore_the_appointment_being_moved(db, doc, booked):
+    book(db, doc.id, make_patient(db, "Pat B").id, at(10), 30, "Check", now=NOW)
+
+    slots = free_slots(db, doc.id, MON, 45, now=NOW, exclude_id=booked.id)
+
+    assert slots[:2] == [at(9), at(9, 15)]  # its own time is free, the other is not
+    assert at(9, 45) not in slots
+
+
 def test_reschedule_into_clash_rejected(db, doc, booked):
     book(db, doc.id, make_patient(db, "Pat B").id, at(10), 30, "Check", now=NOW)
 

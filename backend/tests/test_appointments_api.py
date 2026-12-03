@@ -164,6 +164,15 @@ def test_availability_excludes_booked(api, doctor, patient):
     assert response.json()["slots"][0] == "2026-12-06T22:30:00Z"
 
 
+def test_availability_can_ignore_the_appointment_being_moved(api, doctor, patient):
+    book(api, doctor, patient)
+    url = f"/doctors/{doctor}/availability"
+    params = {"date": "2026-12-07", "duration": 30, "exclude_appointment_id": 1}
+
+    assert api.get(url, params=params).json()["slots"][0] == NINE
+    assert api.get(url, params={**params, "exclude_appointment_id": 0}).status_code == 422
+
+
 def test_reschedule(api, doctor, patient):
     book(api, doctor, patient)
 

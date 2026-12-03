@@ -80,7 +80,11 @@ def availability(
     doctor_id: Id,
     date: ClinicDate,
     duration: Duration,
+    exclude_appointment_id: Id | None = None,
     db: Session = Depends(get_db),
     now: datetime = Depends(get_now),
 ) -> Availability:
-    return Availability(slots=free_slots(db, doctor_id, date, duration, now=now))
+    slots = free_slots(
+        db, doctor_id, date, duration, now=now, exclude_id=exclude_appointment_id
+    )
+    return Availability(slots=slots)

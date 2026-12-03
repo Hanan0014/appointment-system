@@ -28,9 +28,17 @@ class NotFoundError(Exception):
 
 
 def free_slots(
-    db: Session, doctor_id: int, day: date, duration_min: int, now: datetime | None = None
+    db: Session,
+    doctor_id: int,
+    day: date,
+    duration_min: int,
+    now: datetime | None = None,
+    exclude_id: int | None = None,
 ) -> list[datetime]:
-    """Return every start time that is free for this doctor on a clinic-local day."""
+    """Return every start time that is free for this doctor on a clinic-local day.
+
+    exclude_id is an appointment being moved, so its own time counts as free.
+    """
     now = now or utc_now()
     _check_duration(duration_min)
     doctor = _get_doctor(db, doctor_id)
@@ -38,12 +46,13 @@ def free_slots(
         return []
 
     day_start, day_end = day_bounds_utc(day)
-    busy = db.execute(
-        select(Appointment.start_at, Appointment.end_at).where(
-            Appointment.doctor_id == doctor_id,
-            *_active_overlap(day_start, day_end),
-        )
-    ).all()
+    query = select(Appointment.start_at, Appointment.end_at).where(
+        Appointment.doctor_id == doctor_id,
+        *_active_overlap(day_start, day_end),
+    )
+    if exclude_id is not None:
+        query = query.where(Appointment.id != exclude_id)
+    busy = db.execute(query).all()
 
     duration = timedelta(minutes=duration_min)
     slots = []
