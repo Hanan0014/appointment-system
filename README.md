@@ -1,0 +1,293 @@
+# Appointment Management System
+
+A web app for receptionists at a hospital or specialist clinic to manage doctor appointments. It finds free slots and lets the receptionist book, reschedule, cancel and complete appointments without double-booking. An optional AI assistant turns a plain-English request into real free slots.
+
+Built as a pre-screening assessment for an AI Engineering Intern role.
+
+> **Status:** in progress. The design is drafted and implementation has not started. This README describes the system being built. Setup steps, test results, screenshots and a demo link will be added as each part is finished.
+
+## Contents
+
+- [The problem](#the-problem)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Data model](#data-model)
+- [Booking rules](#booking-rules)
+- [Time handling](#time-handling)
+- [Preventing double-booking](#preventing-double-booking)
+- [AI booking assistant](#ai-booking-assistant)
+- [API](#api)
+- [Security and privacy](#security-and-privacy)
+- [Project structure](#project-structure)
+- [Running locally](#running-locally)
+- [Testing](#testing)
+- [Use of AI](#use-of-ai)
+- [Known limitations](#known-limitations)
+
+## The problem
+
+A receptionist needs to know quickly when a doctor is free, and must not give the same time to two patients. The system checks working hours and existing appointments before every booking and explains why when a booking is refused.
+
+## Features
+
+| Area | What the receptionist can do |
+|---|---|
+| Login | Sign in with a single receptionist role |
+| Day view | See each doctor's appointments for a chosen day, or all doctors together |
+| Booking | Choose a doctor, date, duration, free slot, patient and reason |
+| Appointments | Reschedule, cancel or mark as completed |
+| Doctors | Add and edit doctors and their weekly hours, including split shifts |
+| Patients | Search by name or phone, add and edit |
+| AI assistant | Type a request in plain English and choose from real free slots |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    R[Receptionist] --> UI[React frontend]
+    UI -->|JSON and JWT| API[FastAPI routes]
+    API --> B[Booking service]
+    API --> A[AI assistant]
+    A -->|request text and doctor list| G[Gemini]
+    G -->|structured intent| A
+    A -->|validated intent| B
+    API --> DB[(Database)]
+    B --> DB
+```
+
+- **Frontend:** shows the screens and sends requests. It does not decide whether a booking is valid.
+- **API:** checks login and input, then calls the services.
+- **Booking service:** the one place that holds availability and booking rules.
+- **AI assistant:** parses text only. It cannot book, and its slots come from the booking service.
+
+| Part | Technology | Why |
+|---|---|---|
+| Backend | Python 3.12, FastAPI, SQLAlchemy 2, Pydantic v2 | Clear validation and a good fit for the AI feature |
+| Frontend | React, TypeScript, Vite, Tailwind | Typed UI code and quick local development |
+| Database | SQLite locally, Postgres (Neon) in production | No local database install |
+| AI | Gemini behind a provider interface | The model provider can be swapped |
+| Tests | pytest and vitest | Backend rules and frontend time formatting |
+
+Planned hosting is Render for the API and Vercel for the frontend.
+
+## Data model
+
+```mermaid
+erDiagram
+    DOCTOR ||--o{ WORKING_HOURS : has
+    DOCTOR ||--o{ APPOINTMENT : receives
+    PATIENT ||--o{ APPOINTMENT : attends
+    USER {
+        int id
+        string email
+        string password_hash
+        string name
+    }
+    DOCTOR {
+        int id
+        string name
+        string specialty
+        bool active
+    }
+    WORKING_HOURS {
+        int id
+        int doctor_id
+        int weekday
+        time start_time
+        time end_time
+    }
+    PATIENT {
+        int id
+        string full_name
+        string phone
+        date date_of_birth
+        string email "optional"
+    }
+    APPOINTMENT {
+        int id
+        int doctor_id
+        int patient_id
+        datetime start_at
+        datetime end_at
+        string reason
+        string status
+        datetime created_at
+        datetime updated_at
+    }
+```
+
+An appointment starts as `booked` and can become `cancelled` or `completed`. Only a booked appointment can be rescheduled, cancelled or completed.
+
+## Booking rules
+
+1. The doctor must be active.
+2. The duration must be 15, 30, 45 or 60 minutes.
+3. The start must be on the 15-minute grid.
+4. The start cannot be in the past.
+5. The appointment must fit fully inside one working-hour block for that weekday.
+6. It cannot overlap another non-cancelled appointment for the same doctor.
+7. It cannot overlap another non-cancelled appointment for the same patient.
+
+Rescheduling runs the same rules and ignores the appointment being moved. Cancelling frees the slot. A broken rule returns HTTP 409 with a message the UI shows.
+
+Two appointments overlap when:
+
+```text
+existing.start < new.end AND existing.end > new.start
+```
+
+Intervals are half-open, `[start, end)`, so a 09:00 to 09:30 appointment and a 09:30 to 10:00 appointment do not clash.
+
+## Time handling
+
+- The clinic timezone is `Australia/Melbourne`.
+- Working hours are stored as clinic-local times. Appointments are stored in UTC.
+- Conversion happens for each date, so daylight saving changes are handled.
+- API times end in `Z`, and the UI always shows clinic time, even if the browser is elsewhere.
+
+Example: 9:00 am on 7 December 2026 in Melbourne is `2026-12-06T22:00:00Z`.
+
+## Preventing double-booking
+
+Checking for a clash and then saving is not enough, because two requests could pass the check at the same moment. The design adds:
+
+- **Row locks:** on Postgres, the doctor and patient rows are locked while a booking is checked and saved.
+- **A unique index:** one doctor cannot have two non-cancelled appointments with the same start. This also works on SQLite.
+
+SQLite does not support these row locks, so the local version cannot fully prevent two simultaneous, partly overlapping requests with different start times.
+
+## AI booking assistant
+
+Example request: "Dr Perera next Tuesday afternoon, 30 min follow-up for Nimal"
+
+```mermaid
+sequenceDiagram
+    actor R as Receptionist
+    participant A as Assistant API
+    participant G as Gemini
+    participant B as Booking service
+    R->>A: Plain-English request
+    A->>G: Text, today's date and doctor list
+    G-->>A: Structured intent
+    A->>A: Validate the intent
+    A->>B: Find free slots
+    B-->>A: Real free slots
+    A-->>R: Up to 5 choices
+    R->>B: Confirm through the normal booking endpoint
+    B-->>R: Booked, or a clear refusal
+```
+
+The intent can contain a doctor or specialty, date range, part of day, duration, patient search text and reason.
+
+| Situation | Behaviour |
+|---|---|
+| Invalid output from the model | Ask the receptionist to rephrase |
+| Unknown doctor, past date or invalid duration | Discard that value and ask for it |
+| Missing details | Open the booking form with the known fields filled in |
+| Gemini timeout or quota error | Ask the receptionist to book manually |
+| No API key | Hide the assistant; everything else still works |
+
+The LLM never decides availability and never writes to the database.
+
+## API
+
+All routes except login and health need a bearer token.
+
+| Method and path | Purpose |
+|---|---|
+| `GET /health` | Health check |
+| `POST /auth/login` | Sign in and get a token |
+| `GET /auth/me` | Current user |
+| `GET, POST /doctors` | List or add doctors |
+| `PATCH /doctors/{id}` | Edit a doctor |
+| `GET, PUT /doctors/{id}/working-hours` | Read or replace weekly hours |
+| `GET /doctors/{id}/availability?date&duration` | Free slots |
+| `GET, POST /patients` | Search or add patients |
+| `PATCH /patients/{id}` | Edit a patient |
+| `GET, POST /appointments` | List by day and optional doctor, or book |
+| `PATCH /appointments/{id}` | Reschedule |
+| `POST /appointments/{id}/cancel` | Cancel |
+| `POST /appointments/{id}/complete` | Mark completed |
+| `GET /assistant/status` | Whether the assistant is enabled |
+| `POST /assistant/parse` | Turn text into an intent and free slots |
+
+Main errors: `401` not signed in, `404` not found, `409` booking rule broken, `422` invalid input, `503` assistant disabled. FastAPI will also serve interactive API docs at `/docs`.
+
+## Security and privacy
+
+- Passwords are hashed with bcrypt, and tokens expire after 8 hours.
+- Secrets come from environment variables and are never committed.
+- Only the request text, today's date and the doctor list are sent to Gemini. Stored patient records are not sent.
+- The request text may include a patient name the receptionist typed. Use synthetic names only.
+- All seed data will be synthetic.
+
+## Project structure
+
+The folders will contain:
+
+```text
+backend/
+  app/
+    routers/      API endpoints
+    services/     booking and availability rules
+    ai/           intent, Gemini provider and assistant
+    models.py     database tables
+    schemas.py    request and response models
+    clock.py      timezone conversion
+    security.py   passwords and tokens
+  tests/          backend tests
+  evals/          assistant evaluation cases
+  seed.py         synthetic demo data
+frontend/
+  src/
+    pages/        Login, DayView, Doctors, Patients
+    components/   BookDialog, AppointmentCard, AssistantBox
+    api.ts        API client
+    time.ts       clinic time formatting
+```
+
+## Running locally
+
+Run steps will be added with the first working version. Local use will need Python 3.12 and Node.js, with no database install.
+
+| Variable | Used by | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Backend | Database connection, SQLite by default |
+| `JWT_SECRET` | Backend | Signs login tokens |
+| `APP_ENV` | Backend | `dev` or `prod` |
+| `FRONTEND_ORIGIN` | Backend | Allowed frontend address |
+| `GEMINI_API_KEY` | Backend | Enables the assistant, optional |
+| `GEMINI_MODEL` | Backend | Gemini model name |
+| `VITE_API_URL` | Frontend | Backend address |
+
+## Testing
+
+Planned checks:
+
+- **Booking rules:** boundaries, overlaps, split shifts, past times and every status change.
+- **Time:** Melbourne summer, winter and daylight saving changes.
+- **API:** login, validation, conflicts and time formats.
+- **Concurrency:** two simultaneous bookings produce one success and one refusal.
+- **AI:** fake provider tests, plus 15 example requests evaluated against the real model.
+- **Frontend:** clinic time shown correctly from another timezone.
+- **Manual:** the full booking flow in a browser.
+
+Results, including failures, will be recorded here.
+
+## Use of AI
+
+- **Claude (claude.ai):** stack selection, scope and design guidance.
+- **Claude Code:** planning, documentation and implementation support.
+- **Gemini API:** the in-app booking assistant (planned).
+
+AI mistakes and how they were caught will be summarised here as the project progresses.
+
+## Known limitations
+
+- Single receptionist role and no patient self-booking.
+- No doctor leave, blocked time or recurring appointments.
+- No reminders, billing, Medicare or clinical notes.
+- One clinic and one timezone.
+- Changing a doctor's hours does not move existing appointments.
+- Overlap protection depends on row locks in the booking service. A Postgres exclusion constraint would enforce it in the database itself.
+- AI parsing quality depends on the model.
