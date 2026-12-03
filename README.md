@@ -289,10 +289,10 @@ Run steps will be added with the first working version. Local use will need Pyth
 | `JWT_SECRET` | Backend | Signs login tokens |
 | `APP_ENV` | Backend | `dev` or `prod` |
 | `FRONTEND_ORIGIN` | Backend | Allowed frontend address |
-| `LLM_PROVIDER` | Backend | Groq or Gemini (planned) |
-| `LLM_API_KEY` | Backend | Enables the assistant, optional (planned) |
-| `LLM_MODEL` | Backend | Model name (planned) |
-| `LLM_BASE_URL` | Backend | Provider address (planned) |
+| `LLM_PROVIDER` | Backend | `groq` or `gemini` |
+| `LLM_MODEL` | Backend | Model name, optional |
+| `GROQ_API_KEY` | Backend | Enables the assistant with Groq, optional |
+| `GEMINI_API_KEY` | Backend | Enables the assistant with Gemini, optional |
 | `VITE_API_URL` | Frontend | Backend address |
 
 ## Testing
