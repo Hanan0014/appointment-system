@@ -1,11 +1,18 @@
-"""Fill the database with synthetic demo data. Run: python seed.py"""
+"""Fill the database with synthetic demo data.
+
+python seed.py          add the data if it is missing
+python seed.py --reset  delete EVERYTHING in the database, then add fresh data
+"""
+
+import argparse
 
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.clock import local_to_utc, utc_now, utc_to_local
+from app.config import settings
 from app.db import Base, SessionLocal, engine
 from app.models import Appointment, Doctor, Patient, User, WorkingHours
 from app.security import hash_password
@@ -105,9 +112,29 @@ def _book_upcoming(db, doctors, patients, now: datetime) -> None:
         day += timedelta(days=1)
 
 
-def main() -> None:
+def delete_all(db: Session) -> None:
+    # Children first, because foreign keys block deleting a parent that is in use.
+    for model in (Appointment, WorkingHours, Patient, Doctor, User):
+        db.execute(delete(model))
+    db.commit()
+
+
+def main(args: list[str] | None = None) -> None:
+    # allow_abbrev=False so a shortened flag can never trigger a delete.
+    parser = argparse.ArgumentParser(description="Add demo data", allow_abbrev=False)
+    parser.add_argument("--reset", action="store_true", help="delete ALL data first")
+    parser.add_argument("--yes", action="store_true", help="confirm a reset in prod")
+    options = parser.parse_args(args)
+    if options.yes and not options.reset:
+        parser.error("--yes only makes sense with --reset")
+    if options.reset and settings.app_env == "prod" and not options.yes:
+        parser.error("This deletes ALL production data. Add --yes to confirm.")
+
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
+        if options.reset:
+            delete_all(db)
+            print("Deleted all data.")
         added = seed(db, utc_now())
     print(f"Seeded. Log in with {DEMO_EMAIL} / {DEMO_PASSWORD}" if added else "already seeded")
 

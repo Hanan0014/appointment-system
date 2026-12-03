@@ -109,3 +109,80 @@ def test_second_run_changes_nothing(db):
     assert seed.seed(db, NOW + timedelta(days=30)) is False
     assert count(db, Appointment) == before
     assert count(db, Doctor) == 4
+
+
+# Reset
+
+
+@pytest.fixture
+def run(db, monkeypatch):
+    """Run the command against the test database."""
+
+    def run(*args, app_env="dev"):
+        monkeypatch.setattr(seed, "SessionLocal", lambda: db)
+        monkeypatch.setattr(seed, "engine", db.get_bind())
+        monkeypatch.setattr(seed.settings, "app_env", app_env)
+        seed.main(list(args))
+
+    return run
+
+
+@pytest.fixture
+def extra_patient(db):
+    seed.seed(db, NOW)
+    db.add(Patient(full_name="Typed By Reviewer", phone="1", date_of_birth=date(1990, 1, 1)))
+    db.commit()
+
+
+def reviewer_data_exists(db):
+    return db.scalar(select(Patient).where(Patient.full_name == "Typed By Reviewer")) is not None
+
+
+def test_reset_replaces_everything(db, run, extra_patient, capsys):
+    run("--reset")
+
+    assert not reviewer_data_exists(db)
+    assert (count(db, User), count(db, Doctor), count(db, Patient)) == (1, 4, 10)
+    assert count(db, Appointment) == 48
+    assert "Deleted all data" in capsys.readouterr().out
+
+
+def test_without_reset_nothing_is_deleted(db, run, extra_patient, capsys):
+    run()
+
+    assert reviewer_data_exists(db)
+    assert "already seeded" in capsys.readouterr().out
+
+
+def test_reset_works_on_an_empty_database(db, run):
+    run("--reset")
+
+    assert count(db, Doctor) == 4
+
+
+@pytest.mark.parametrize("args", [["--reset"], ["--yes"]])
+def test_refused_commands_delete_nothing(db, run, extra_patient, args):
+    with pytest.raises(SystemExit) as error:
+        run(*args, app_env="prod")
+
+    assert error.value.code != 0
+    assert reviewer_data_exists(db)
+
+
+def test_shortened_flag_is_refused(db, run, extra_patient):
+    with pytest.raises(SystemExit):
+        run("--res")
+
+    assert reviewer_data_exists(db)
+
+
+def test_prod_reset_with_yes(db, run, extra_patient):
+    run("--reset", "--yes", app_env="prod")
+
+    assert not reviewer_data_exists(db)
+
+
+def test_prod_seed_without_reset_is_allowed(db, run):
+    run(app_env="prod")
+
+    assert count(db, Doctor) == 4
