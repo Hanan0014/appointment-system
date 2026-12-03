@@ -13,12 +13,19 @@ from pydantic import (
     model_validator,
 )
 
+from app.clock import utc_now, utc_to_local
 from app.services.booking import ALLOWED_DURATIONS, SLOT_MINUTES
 
 
 def _no_null_characters(value: str) -> str:
     if "\x00" in value:  # Postgres cannot store them
         raise ValueError("Null characters are not allowed")
+    return value
+
+
+def _not_in_future(value: date) -> date:
+    if value > utc_to_local(utc_now()).date():
+        raise ValueError("Date of birth cannot be in the future")
     return value
 
 
@@ -46,6 +53,12 @@ Text = Annotated[
     StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
     AfterValidator(_no_null_characters),
 ]
+SearchText = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, max_length=200),
+    AfterValidator(_no_null_characters),
+]
+BirthDate = Annotated[date, Field(ge=date(1900, 1, 1)), AfterValidator(_not_in_future)]
 Duration = Annotated[int, AfterValidator(_allowed_duration)]
 # A sensible range, so date arithmetic can never overflow.
 ClinicDate = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2100, 12, 31))]
@@ -109,3 +122,27 @@ WeeklyHours = Annotated[list[HoursBlock], Field(max_length=100), AfterValidator(
 
 class Availability(BaseModel):
     slots: list[UtcOutput]
+
+
+class PatientCreate(BaseModel):
+    full_name: Text
+    phone: Text
+    date_of_birth: BirthDate
+    email: Text | None = None
+
+
+class PatientUpdate(BaseModel):
+    """Leave a field out to keep it. The defaults are never saved."""
+
+    full_name: Text = ""
+    phone: Text = ""
+    date_of_birth: BirthDate = date(1900, 1, 1)
+    email: Text | None = None
+
+
+class PatientOut(Output):
+    id: int
+    full_name: str
+    phone: str
+    date_of_birth: date
+    email: str | None
