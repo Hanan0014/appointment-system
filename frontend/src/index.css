@@ -16,4 +16,16 @@
   .button {
     @apply cursor-pointer rounded-md bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 disabled:cursor-default disabled:opacity-60;
   }
+  .button-plain {
+    @apply cursor-pointer rounded-md border border-slate-400 bg-white px-3 py-2 font-medium text-slate-800 hover:bg-slate-100;
+  }
+  .link {
+    @apply cursor-pointer font-medium text-teal-800 underline disabled:cursor-default disabled:opacity-60;
+  }
+  .label {
+    @apply block text-sm font-medium text-slate-700;
+  }
+  .error {
+    @apply rounded-md bg-red-50 px-3 py-2 text-sm text-red-800;
+  }
 }
