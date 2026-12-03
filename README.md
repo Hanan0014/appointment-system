@@ -305,7 +305,7 @@ Planned checks:
 - **Concurrency:** two simultaneous bookings produce one success and one refusal.
 - **AI:** fake provider tests, plus the [model comparison](#comparing-the-ai-models).
 - **Frontend:** clinic time shown correctly from another timezone.
-- **Manual:** the full booking flow in a browser.
+- **Browser:** 117 Playwright tests in Chrome cover every page, the validation and error messages, and broken connections. They use a separate database, a fixed clock and a fake AI. A recorder fails the run if any enabled button, link or field that appeared was never used (76 of 76 used).
 
 Results, including failures, will be recorded here.
 
