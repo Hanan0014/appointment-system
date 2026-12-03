@@ -1,0 +1,30 @@
+import { expect, test } from 'vitest'
+import { addDays, formatClinicDate, formatClinicTime, todayInClinic } from './time'
+
+test('shows Melbourne time in summer and winter', () => {
+  expect(formatClinicTime('2026-12-06T22:00:00Z')).toBe('9:00 am')
+  expect(formatClinicTime('2026-07-05T23:00:00Z')).toBe('9:00 am')
+  expect(formatClinicTime('2026-12-07T01:00:00Z')).toBe('12:00 pm')
+})
+
+test('shows the Melbourne date, not the UTC date', () => {
+  expect(formatClinicDate('2026-12-06T22:00:00Z')).toBe('Monday, 7 December 2026')
+})
+
+test('uses plain spaces, so text can be compared and searched', () => {
+  expect(formatClinicTime('2026-12-06T22:00:00Z')).toMatch(/^[\x20-\x7e]+$/)
+})
+
+test('today changes at midnight in Melbourne', () => {
+  expect(todayInClinic(new Date('2026-12-06T12:59:59Z'))).toBe('2026-12-06')
+  expect(todayInClinic(new Date('2026-12-06T13:00:00Z'))).toBe('2026-12-07')
+})
+
+test('adds days across months, years and clock changes', () => {
+  expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+  expect(addDays('2027-01-01', -1)).toBe('2026-12-31')
+  expect(addDays('2027-04-03', 1)).toBe('2027-04-04')
+  expect(addDays('2027-04-04', 1)).toBe('2027-04-05')
+  expect(addDays('2026-10-04', 1)).toBe('2026-10-05')
+  expect(addDays('2028-02-28', 1)).toBe('2028-02-29')
+})
