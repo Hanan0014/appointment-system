@@ -4,7 +4,7 @@ A web app for receptionists at a hospital or specialist clinic to manage doctor 
 
 Built as a pre-screening assessment for an AI Engineering Intern role.
 
-> **Status:** in progress. The backend base, database models, clinic time handling and booking rules are built. The API, the AI assistant and the frontend are being added. This README describes the full system. Setup steps, test results, screenshots and a demo link will be added as each part is finished.
+> **Status:** in progress. The backend, login page, day view, booking flow and the assistant's backend are built. The doctors page, patients page, assistant screen and deployment are still to come. Setup steps, screenshots and a demo link will be added at the end.
 
 ## Contents
 
@@ -98,7 +98,7 @@ flowchart LR
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2, Pydantic v2 | Clear validation and a good fit for the AI feature |
 | Frontend | React, TypeScript, Vite, Tailwind | Typed UI code and quick local development |
 | Database | SQLite locally, Postgres (Neon) in production | No local database install |
-| AI | Groq or Gemini behind a provider interface | Both will be compared, and the provider can be swapped |
+| AI | Groq `gpt-oss-120b` by default, Gemini optional | Chosen by the [comparison below](#comparing-the-ai-models); the provider is a setting |
 | Tests | pytest and vitest | Backend rules and frontend time formatting |
 
 Planned hosting is Render for the API and Vercel for the frontend.
@@ -303,17 +303,43 @@ Planned checks:
 - **Time:** Melbourne summer, winter and daylight saving changes.
 - **API:** login, validation, conflicts and time formats.
 - **Concurrency:** two simultaneous bookings produce one success and one refusal.
-- **AI:** fake provider tests, plus 60 synthetic requests to compare Groq and Gemini.
+- **AI:** fake provider tests, plus the [model comparison](#comparing-the-ai-models).
 - **Frontend:** clinic time shown correctly from another timezone.
 - **Manual:** the full booking flow in a browser.
 
 Results, including failures, will be recorded here.
 
+### Comparing the AI models
+
+There are 60 synthetic requests with expected answers. 40 were used to improve the prompt. The other 20 were kept back, then run 3 times on each model with a fixed prompt. Replies are scored after the app's own checks, because that is what the receptionist sees. Run on 3 and 4 December 2026.
+
+| Final test, 60 calls per model | Groq `gpt-oss-120b` | Gemini `3.5-flash-lite` |
+|---|---|---|
+| Fully correct | 60 of 60 | 57 of 60 |
+| Wrong doctor or date | 0 | 0 |
+| Invented a value | 0 | 2 |
+| Call failed | 0 | 1 |
+| Median time | 1.2 s | 6.1 s |
+| 95th percentile time | 2.7 s | 11.7 s |
+| Estimated cost per 1,000 requests | $0.58 | $0.47 |
+
+Groq was chosen: no wrong or invented values, no failures, and about five times faster. `gemini-3.8-flash` was left out because all 17 practice calls tried failed.
+
+The practice requests were harder. With the final prompt Groq got 38 of 40: it once gave a believable but wrong date, and it followed an instruction hidden in a request. Gemini `3.5-flash-lite` was right in all 35 replies it gave, but 5 of 40 calls failed. Neither mistake can book anything, and the receptionist must check the details before confirming.
+
+Limits: 20 different requests is a small sample, the three runs repeat the same requests, and the calls were made over one evening. The results do not show that either model is always correct.
+
+To repeat it with your own keys, from `backend/`:
+
+```bash
+python -m evals.run_evals --split test --runs 3 --pause 4 groq:openai/gpt-oss-120b gemini:gemini-3.5-flash-lite
+```
+
 ## Use of AI
 
 - **Claude (claude.ai):** stack selection, scope and design guidance.
 - **Claude Code:** planning, documentation and implementation support.
-- **Groq and Gemini APIs:** candidates for the in-app booking assistant (planned).
+- **Groq and Gemini APIs:** the in-app booking assistant, and the comparison above.
 
 AI mistakes and how they were caught will be summarised here as the project progresses.
 
