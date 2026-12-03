@@ -18,7 +18,7 @@ from app.clock import utc_now, utc_to_local
 from app.services.booking import ALLOWED_DURATIONS, SLOT_MINUTES
 
 
-def _no_null_characters(value: str) -> str:
+def no_null_characters(value: str) -> str:
     if "\x00" in value:  # Postgres cannot store them
         raise ValueError("Null characters are not allowed")
     return value
@@ -59,12 +59,12 @@ Id = Annotated[int, Field(ge=1, le=2**31 - 1)]
 Text = Annotated[
     str,
     StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
-    AfterValidator(_no_null_characters),
+    AfterValidator(no_null_characters),
 ]
 SearchText = Annotated[
     str,
     StringConstraints(strip_whitespace=True, max_length=200),
-    AfterValidator(_no_null_characters),
+    AfterValidator(no_null_characters),
 ]
 BirthDate = Annotated[date, Field(ge=date(1900, 1, 1)), AfterValidator(_not_in_future)]
 Duration = Annotated[int, AfterValidator(_allowed_duration)]
