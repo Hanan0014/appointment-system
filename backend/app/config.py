@@ -1,6 +1,6 @@
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_JWT_SECRET = "dev-only-secret-do-not-use-in-production"
@@ -27,6 +27,12 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./app.db"
     jwt_secret: str = DEV_JWT_SECRET
     frontend_origin: str = ""
+
+    # The assistant is off unless the chosen provider has a key.
+    llm_provider: Literal["groq", "gemini"] = "groq"
+    llm_model: str = ""  # empty means the provider's default
+    groq_api_key: SecretStr = SecretStr("")
+    gemini_api_key: SecretStr = SecretStr("")
 
     @model_validator(mode="after")
     def check_production_secret(self) -> Self:
