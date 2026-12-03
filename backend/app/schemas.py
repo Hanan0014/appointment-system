@@ -5,6 +5,7 @@ from typing import Annotated, Self
 
 from pydantic import (
     AfterValidator,
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -41,6 +42,13 @@ def _on_grid(value: time) -> time:
     return value
 
 
+def _to_naive_utc(value: datetime) -> datetime:
+    # Checked before converting, because converting year 1 or 9999 can overflow.
+    if not 2000 <= value.year <= 2100:
+        raise ValueError("Date is out of range")
+    return value.astimezone(UTC).replace(tzinfo=None)
+
+
 def _format_utc(value: datetime) -> str:
     """Add the Z that tells browsers this is UTC, not local time."""
     return value.replace(tzinfo=UTC).isoformat().replace("+00:00", "Z")
@@ -62,6 +70,8 @@ BirthDate = Annotated[date, Field(ge=date(1900, 1, 1)), AfterValidator(_not_in_f
 Duration = Annotated[int, AfterValidator(_allowed_duration)]
 # A sensible range, so date arithmetic can never overflow.
 ClinicDate = Annotated[date, Field(ge=date(2000, 1, 1), le=date(2100, 12, 31))]
+# Input must say its offset. After this, the rest of the app sees naive UTC.
+UtcInput = Annotated[AwareDatetime, AfterValidator(_to_naive_utc)]
 # The formats below apply to JSON only, so Python code still gets real times.
 ClinicTime = Annotated[
     time,
@@ -146,3 +156,28 @@ class PatientOut(Output):
     phone: str
     date_of_birth: date
     email: str | None
+
+
+class AppointmentCreate(BaseModel):
+    doctor_id: Id
+    patient_id: Id
+    start_at: UtcInput
+    duration_min: int  # the booking service decides which durations are allowed
+    reason: Text
+
+
+class AppointmentMove(BaseModel):
+    start_at: UtcInput
+    duration_min: int
+
+
+class AppointmentOut(BaseModel):
+    id: int
+    doctor_id: int
+    doctor_name: str
+    patient_id: int
+    patient_name: str
+    start_at: UtcOutput
+    end_at: UtcOutput
+    reason: str
+    status: str
