@@ -1,0 +1,46 @@
+import { breakApi, expect, OFFLINE, test } from './fixtures'
+
+for (const start of ['/', '/doctors', '/patients']) {
+  test(`every header link works from ${start}`, async ({ signedIn: page }) => {
+    for (const [link, path, title] of [
+      ['Doctors', '/doctors', 'Doctors'],
+      ['Patients', '/patients', 'Patients'],
+      ['Appointments', '/', 'Tuesday, 8 December 2026'],
+    ]) {
+      await page.goto(start)
+      await page.getByRole('link', { name: link }).click()
+      await expect(page).toHaveURL(path)
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(title)
+      await expect(page.getByRole('link', { name: link })).toHaveAttribute('aria-current', 'page')
+    }
+  })
+
+  test(`sign out works from ${start}`, async ({ signedIn: page }) => {
+    await page.goto(start)
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(page).toHaveURL('/login')
+    await page.goto(start)
+    await expect(page).toHaveURL('/login')
+  })
+
+  test(`an expired sign in on ${start} goes to the login page`, async ({ page }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('session', JSON.stringify({ token: 'expired', name: 'Reception' })),
+    )
+    await page.goto(start)
+    await expect(page).toHaveURL('/login')
+  })
+
+  test(`a failed load on ${start} can be tried again`, async ({ signedIn: page }) => {
+    await breakApi(page, /\/(doctors|patients|appointments)(\?|$)/)
+    // The app's own pages share these paths, so let them through.
+    await page.route('http://localhost:5311/**', (route) => route.continue())
+    await page.goto(start)
+    await expect(page.getByRole('alert')).toContainText(OFFLINE)
+    await page.unrouteAll()
+    await page.getByRole('button', { name: 'Try again' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    const text = start === '/patients' ? 'Amara Jones' : 'Dr Chen'
+    await expect(page.getByText(text).and(page.locator(':not(option)')).first()).toBeVisible()
+  })
+}
