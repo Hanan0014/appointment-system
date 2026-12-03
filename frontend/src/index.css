@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-800 antialiased;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-teal-700;
+  }
+}
+
+@layer components {
+  .field {
+    @apply block w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900;
+  }
+  .button {
+    @apply cursor-pointer rounded-md bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 disabled:cursor-default disabled:opacity-60;
+  }
+}
