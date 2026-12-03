@@ -147,3 +147,25 @@ def test_deleted_user_is_401(client, db, user):
 
 def test_auth_client_is_logged_in(auth_client):
     assert auth_client.get("/auth/me").status_code == 200
+
+
+# Validation errors
+
+
+def test_malformed_unicode_is_422(client):
+    response = client.post(
+        "/auth/login",
+        content=b'{"email": "a\\ud800", "password": "\\ud800"}',
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+
+
+def test_validation_error_does_not_echo_the_password(client):
+    response = login(client, password="secret" * 20)
+
+    assert response.status_code == 422
+    assert "secret" not in response.text
+    assert response.json()["detail"][0]["loc"] == ["body", "password"]
+    assert "too long" in response.json()["detail"][0]["msg"]

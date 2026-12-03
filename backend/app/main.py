@@ -1,8 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app import models  # noqa: F401  (registers the tables on Base)
 from app.config import settings
@@ -30,6 +32,13 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+
+
+@app.exception_handler(RequestValidationError)
+def validation_error(_request: Request, error: RequestValidationError) -> JSONResponse:
+    """Like FastAPI's 422, but without repeating the input, which may be a password."""
+    detail = [{key: item[key] for key in ("loc", "msg", "type")} for item in error.errors()]
+    return JSONResponse({"detail": detail}, status_code=422)
 
 
 @app.get("/health")
