@@ -78,6 +78,7 @@ export default function HoursEditor({ doctorId, onClose }: { doctorId: number; o
               type="time"
               aria-label="Start"
               required
+              min="00:00" // steps count from here, not from the current value
               step={QUARTER_HOUR_SECONDS}
               className="field w-auto"
               value={row.start_time}
@@ -88,6 +89,7 @@ export default function HoursEditor({ doctorId, onClose }: { doctorId: number; o
               type="time"
               aria-label="End"
               required
+              min="00:00" // steps count from here, not from the current value
               step={QUARTER_HOUR_SECONDS}
               className="field w-auto"
               value={row.end_time}

@@ -55,6 +55,7 @@ export default function AssistantBox({ doctors, onBook }: Props) {
             onChange={(e) => {
               setText(e.target.value)
               setResult(null) // an old answer must not sit under a new request
+              setError('')
             }}
           />
         </label>
