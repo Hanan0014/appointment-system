@@ -4,7 +4,7 @@ A web app for receptionists at a hospital or specialist clinic to manage doctor 
 
 Built as a pre-screening assessment for an AI Engineering Intern role.
 
-> **Status:** in progress. The design is drafted and implementation has not started. This README describes the system being built. Setup steps, test results, screenshots and a demo link will be added as each part is finished.
+> **Status:** in progress. The backend base, database models, clinic time handling and booking rules are built. The API, the AI assistant and the frontend are being added. This README describes the full system. Setup steps, test results, screenshots and a demo link will be added as each part is finished.
 
 ## Contents
 
@@ -81,7 +81,7 @@ flowchart LR
     UI -->|JSON and JWT| API[FastAPI routes]
     API --> B[Booking service]
     API --> A[AI assistant]
-    A -->|request text and doctor list| G[Gemini]
+    A -->|text, date and doctor list| G[LLM provider]
     G -->|structured intent| A
     A -->|validated intent| B
     API --> DB[(Database)]
@@ -98,7 +98,7 @@ flowchart LR
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2, Pydantic v2 | Clear validation and a good fit for the AI feature |
 | Frontend | React, TypeScript, Vite, Tailwind | Typed UI code and quick local development |
 | Database | SQLite locally, Postgres (Neon) in production | No local database install |
-| AI | Gemini behind a provider interface | The model provider can be swapped |
+| AI | Groq or Gemini behind a provider interface | Both will be compared, and the provider can be swapped |
 | Tests | pytest and vitest | Backend rules and frontend time formatting |
 
 Planned hosting is Render for the API and Vercel for the frontend.
@@ -149,7 +149,7 @@ erDiagram
     }
 ```
 
-An appointment starts as `booked` and can become `cancelled` or `completed`. Only a booked appointment can be rescheduled, cancelled or completed.
+An appointment starts as `booked` and can become `cancelled` or `completed`. Only a booked appointment can be rescheduled, cancelled or completed. It cannot be completed before its start time.
 
 ## Booking rules
 
@@ -197,7 +197,7 @@ Example request: "Dr Perera next Tuesday afternoon, 30 min follow-up for Nimal"
 sequenceDiagram
     actor R as Receptionist
     participant A as Assistant API
-    participant G as Gemini
+    participant G as LLM provider
     participant B as Booking service
     R->>A: Plain-English request
     A->>G: Text, today's date and doctor list
@@ -217,7 +217,7 @@ The intent can contain a doctor or specialty, date range, part of day, duration,
 | Invalid output from the model | Ask the receptionist to rephrase |
 | Unknown doctor, past date or invalid duration | Discard that value and ask for it |
 | Missing details | Open the booking form with the known fields filled in |
-| Gemini timeout or quota error | Ask the receptionist to book manually |
+| Provider timeout or quota error | Ask the receptionist to book manually |
 | No API key | Hide the assistant; everything else still works |
 
 The LLM never decides availability and never writes to the database.
@@ -250,7 +250,7 @@ Main errors: `401` not signed in, `404` not found, `409` booking rule broken, `4
 
 - Passwords are hashed with bcrypt, and tokens expire after 8 hours.
 - Secrets come from environment variables and are never committed.
-- Only the request text, today's date and the doctor list are sent to Gemini. Stored patient records are not sent.
+- Only the request text, today's date and the doctor list are sent to the LLM provider. Stored patient records are not sent.
 - The request text may include a patient name the receptionist typed. Use synthetic names only.
 - All seed data will be synthetic.
 
@@ -263,7 +263,7 @@ backend/
   app/
     routers/      API endpoints
     services/     booking and availability rules
-    ai/           intent, Gemini provider and assistant
+    ai/           intent, LLM providers and assistant
     models.py     database tables
     schemas.py    request and response models
     clock.py      timezone conversion
@@ -289,8 +289,10 @@ Run steps will be added with the first working version. Local use will need Pyth
 | `JWT_SECRET` | Backend | Signs login tokens |
 | `APP_ENV` | Backend | `dev` or `prod` |
 | `FRONTEND_ORIGIN` | Backend | Allowed frontend address |
-| `GEMINI_API_KEY` | Backend | Enables the assistant, optional |
-| `GEMINI_MODEL` | Backend | Gemini model name |
+| `LLM_PROVIDER` | Backend | Groq or Gemini (planned) |
+| `LLM_API_KEY` | Backend | Enables the assistant, optional (planned) |
+| `LLM_MODEL` | Backend | Model name (planned) |
+| `LLM_BASE_URL` | Backend | Provider address (planned) |
 | `VITE_API_URL` | Frontend | Backend address |
 
 ## Testing
@@ -301,7 +303,7 @@ Planned checks:
 - **Time:** Melbourne summer, winter and daylight saving changes.
 - **API:** login, validation, conflicts and time formats.
 - **Concurrency:** two simultaneous bookings produce one success and one refusal.
-- **AI:** fake provider tests, plus 15 example requests evaluated against the real model.
+- **AI:** fake provider tests, plus 60 synthetic requests to compare Groq and Gemini.
 - **Frontend:** clinic time shown correctly from another timezone.
 - **Manual:** the full booking flow in a browser.
 
@@ -311,7 +313,7 @@ Results, including failures, will be recorded here.
 
 - **Claude (claude.ai):** stack selection, scope and design guidance.
 - **Claude Code:** planning, documentation and implementation support.
-- **Gemini API:** the in-app booking assistant (planned).
+- **Groq and Gemini APIs:** candidates for the in-app booking assistant (planned).
 
 AI mistakes and how they were caught will be summarised here as the project progresses.
 
