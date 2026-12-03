@@ -1,13 +1,10 @@
-from datetime import UTC, date, datetime, time
+from datetime import date, datetime, time
 
 from sqlalchemy import CheckConstraint, ForeignKey, Index, text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.clock import utc_now
 from app.db import Base
-
-
-def _utc_now() -> datetime:
-    return datetime.now(UTC).replace(tzinfo=None)
 
 
 class User(Base):
@@ -77,5 +74,5 @@ class Appointment(Base):
     end_at: Mapped[datetime]
     reason: Mapped[str]
     status: Mapped[str] = mapped_column(default="booked")
-    created_at: Mapped[datetime] = mapped_column(default=_utc_now)
-    updated_at: Mapped[datetime] = mapped_column(default=_utc_now, onupdate=_utc_now)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
