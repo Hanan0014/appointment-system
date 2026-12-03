@@ -4,7 +4,15 @@ import pytest
 
 from app.clock import local_to_utc
 from app.models import Appointment, Doctor, Patient, WorkingHours
-from app.services.booking import BookingError, NotFoundError, book, free_slots
+from app.services.booking import (
+    BookingError,
+    NotFoundError,
+    book,
+    cancel,
+    complete,
+    free_slots,
+    reschedule,
+)
 
 MON = date(2026, 12, 7)
 TUE = date(2026, 12, 8)
@@ -237,3 +245,93 @@ def test_unknown_ids(db, doc, pat):
         book(db, 999, pat.id, at(9), 30, "Check", now=NOW)
     with pytest.raises(NotFoundError, match="Patient"):
         book(db, doc.id, 999, at(9), 30, "Check", now=NOW)
+
+
+# Reschedule, cancel and complete
+
+
+@pytest.fixture
+def booked(db, doc, pat):
+    return book(db, doc.id, pat.id, at(9), 30, "Check", now=NOW)
+
+
+def test_cancel_frees_slot(db, doc, pat, booked):
+    cancel(db, booked.id)
+
+    assert booked.status == "cancelled"
+    book(db, doc.id, pat.id, at(9), 30, "Check", now=NOW)
+
+
+def test_reschedule_moves_appointment(db, doc, booked):
+    reschedule(db, booked.id, at(10), 45, now=NOW)
+
+    assert (booked.start_at, booked.end_at) == (at(10), at(10, 45))
+    assert free_slots(db, doc.id, MON, 30, now=NOW)[0] == at(9)
+
+
+def test_reschedule_excludes_itself(db, booked):
+    reschedule(db, booked.id, at(9, 15), 30, now=NOW)
+
+    assert booked.start_at == at(9, 15)
+
+
+def test_reschedule_into_clash_rejected(db, doc, booked):
+    book(db, doc.id, make_patient(db, "Pat B").id, at(10), 30, "Check", now=NOW)
+
+    with pytest.raises(BookingError, match="doctor already"):
+        reschedule(db, booked.id, at(9, 45), 30, now=NOW)
+    db.refresh(booked)
+    assert (booked.start_at, booked.end_at) == (at(9), at(9, 30))
+
+
+def test_reschedule_into_patient_clash_rejected(db, pat, booked):
+    other_doctor = make_doctor(db, (time(9), time(12)))
+    book(db, other_doctor.id, pat.id, at(10), 30, "Check", now=NOW)
+
+    with pytest.raises(BookingError, match="patient already"):
+        reschedule(db, booked.id, at(10), 30, now=NOW)
+
+
+def test_reschedule_into_past_rejected(db, booked):
+    with pytest.raises(BookingError, match="past"):
+        reschedule(db, booked.id, at(9, 30), 30, now=at(10))
+
+
+def test_complete_before_start_rejected(db, booked):
+    with pytest.raises(BookingError, match="before it starts"):
+        complete(db, booked.id, now=at(8, 59))
+
+    assert booked.status == "booked"
+
+
+def test_complete_at_start_ok(db, booked):
+    complete(db, booked.id, now=at(9))
+
+    assert booked.status == "completed"
+
+
+@pytest.mark.parametrize("status", ["cancelled", "completed"])
+@pytest.mark.parametrize(
+    "action",
+    [
+        lambda db, id: reschedule(db, id, at(10), 30, now=NOW),
+        lambda db, id: cancel(db, id),
+        lambda db, id: complete(db, id, now=at(11)),
+    ],
+    ids=["reschedule", "cancel", "complete"],
+)
+def test_non_booked_actions_rejected(db, doc, pat, status, action):
+    appointment = add_row(db, doc, pat, at(9), status=status)
+
+    with pytest.raises(BookingError, match=status):
+        action(db, appointment.id)
+    assert appointment.status == status
+
+
+def test_unknown_appointment(db):
+    with pytest.raises(NotFoundError):
+        reschedule(db, 999, at(9), 30, now=NOW)
+    with pytest.raises(NotFoundError):
+        cancel(db, 999)
+    with pytest.raises(NotFoundError):
+        complete(db, 999, now=NOW)

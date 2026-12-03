@@ -112,6 +112,55 @@ def book(
     return appointment
 
 
+def reschedule(
+    db: Session,
+    appointment_id: int,
+    start_at: datetime,
+    duration_min: int,
+    now: datetime | None = None,
+) -> Appointment:
+    appointment = _get_booked(db, appointment_id)
+    validate_booking(
+        db,
+        appointment.doctor_id,
+        appointment.patient_id,
+        start_at,
+        duration_min,
+        exclude_id=appointment.id,
+        now=now,
+    )
+    appointment.start_at = start_at
+    appointment.end_at = start_at + timedelta(minutes=duration_min)
+    db.commit()
+    return appointment
+
+
+def cancel(db: Session, appointment_id: int) -> Appointment:
+    appointment = _get_booked(db, appointment_id)
+    appointment.status = "cancelled"
+    db.commit()
+    return appointment
+
+
+def complete(db: Session, appointment_id: int, now: datetime | None = None) -> Appointment:
+    now = now or utc_now()
+    appointment = _get_booked(db, appointment_id)
+    if now < appointment.start_at:
+        raise BookingError("An appointment cannot be completed before it starts.")
+    appointment.status = "completed"
+    db.commit()
+    return appointment
+
+
+def _get_booked(db: Session, appointment_id: int) -> Appointment:
+    appointment = db.get(Appointment, appointment_id)
+    if appointment is None:
+        raise NotFoundError("Appointment not found.")
+    if appointment.status != "booked":
+        raise BookingError(f"This appointment is already {appointment.status}.")
+    return appointment
+
+
 def _get_doctor(db: Session, doctor_id: int) -> Doctor:
     doctor = db.get(Doctor, doctor_id)
     if doctor is None:
