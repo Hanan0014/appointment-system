@@ -4,7 +4,7 @@ import pytest
 
 from app.clock import local_to_utc
 from app.models import Appointment, Doctor, Patient, WorkingHours
-from app.services.booking import BookingError, NotFoundError, free_slots
+from app.services.booking import BookingError, NotFoundError, book, free_slots
 
 MON = date(2026, 12, 7)
 TUE = date(2026, 12, 8)
@@ -118,3 +118,122 @@ def test_free_slots_unknown_doctor(db):
 def test_free_slots_bad_duration(db, doc):
     with pytest.raises(BookingError, match="15, 30, 45 or 60"):
         free_slots(db, doc.id, MON, 20, now=NOW)
+
+
+# Booking
+
+
+def test_book_saves_appointment(db, doc, pat):
+    appointment = book(db, doc.id, pat.id, at(9), 30, "Follow-up", now=NOW)
+
+    assert (appointment.start_at, appointment.end_at) == (at(9), at(9, 30))
+    assert appointment.status == "booked"
+    assert appointment.reason == "Follow-up"
+    assert db.query(Appointment).count() == 1
+
+
+@pytest.mark.parametrize("minutes", [15, 30, 45, 60])
+def test_allowed_durations(db, doc, pat, minutes):
+    book(db, doc.id, pat.id, at(9), minutes, "Check", now=NOW)
+
+
+def test_slot_ending_at_shift_end_ok(db, doc, pat):
+    book(db, doc.id, pat.id, at(11, 30), 30, "Check", now=NOW)
+
+
+def test_slot_past_shift_end_rejected(db, doc, pat):
+    with pytest.raises(BookingError, match="working hours"):
+        book(db, doc.id, pat.id, at(11, 45), 30, "Check", now=NOW)
+
+
+def test_before_shift_start_rejected(db, doc, pat):
+    with pytest.raises(BookingError, match="working hours"):
+        book(db, doc.id, pat.id, at(8, 45), 30, "Check", now=NOW)
+
+
+def test_outside_working_day_rejected(db, doc, pat):
+    with pytest.raises(BookingError, match="working hours"):
+        book(db, doc.id, pat.id, at(9, day=TUE), 30, "Check", now=NOW)
+
+
+def test_across_split_shift_gap_rejected(db, pat):
+    doctor = make_doctor(db, (time(9), time(10)), (time(10, 30), time(12)))
+
+    with pytest.raises(BookingError, match="working hours"):
+        book(db, doctor.id, pat.id, at(9, 45), 60, "Check", now=NOW)
+
+
+def test_back_to_back_ok(db, doc, pat):
+    other = make_patient(db, "Pat B")
+
+    book(db, doc.id, pat.id, at(9, 30), 30, "Check", now=NOW)
+    book(db, doc.id, other.id, at(9), 30, "Check", now=NOW)
+    book(db, doc.id, other.id, at(10), 30, "Check", now=NOW)
+
+
+@pytest.mark.parametrize(
+    "hour, minute, duration",
+    [
+        (9, 15, 30),  # covers the start
+        (9, 45, 30),  # covers the end
+        (9, 30, 30),  # exactly the same
+        (9, 45, 15),  # inside
+        (9, 15, 60),  # around
+    ],
+)
+def test_doctor_overlap_rejected(db, doc, pat, hour, minute, duration):
+    book(db, doc.id, pat.id, at(9, 30), 30, "Check", now=NOW)
+    other = make_patient(db, "Pat B")
+
+    with pytest.raises(BookingError, match="doctor already"):
+        book(db, doc.id, other.id, at(hour, minute), duration, "Check", now=NOW)
+    assert db.query(Appointment).count() == 1
+
+
+def test_completed_appointment_still_blocks_slot(db, doc, pat):
+    add_row(db, doc, pat, at(9), status="completed")
+
+    with pytest.raises(BookingError, match="doctor already"):
+        book(db, doc.id, make_patient(db, "Pat B").id, at(9, 15), 30, "Check", now=NOW)
+
+
+def test_patient_double_booked_rejected(db, doc, pat):
+    other_doctor = make_doctor(db, (time(9), time(12)))
+    book(db, doc.id, pat.id, at(9), 30, "Check", now=NOW)
+
+    with pytest.raises(BookingError, match="patient already"):
+        book(db, other_doctor.id, pat.id, at(9, 15), 30, "Check", now=NOW)
+
+
+def test_past_rejected(db, doc, pat):
+    with pytest.raises(BookingError, match="past"):
+        book(db, doc.id, pat.id, at(9), 30, "Check", now=at(9, 1))
+
+
+def test_starting_exactly_now_ok(db, doc, pat):
+    book(db, doc.id, pat.id, at(9), 30, "Check", now=at(9))
+
+
+def test_bad_duration_rejected(db, doc, pat):
+    with pytest.raises(BookingError, match="15, 30, 45 or 60"):
+        book(db, doc.id, pat.id, at(9), 20, "Check", now=NOW)
+
+
+@pytest.mark.parametrize("extra", [timedelta(minutes=10), timedelta(seconds=1)])
+def test_off_grid_start_rejected(db, doc, pat, extra):
+    with pytest.raises(BookingError, match="15-minute"):
+        book(db, doc.id, pat.id, at(9) + extra, 30, "Check", now=NOW)
+
+
+def test_inactive_doctor_rejected(db, pat):
+    doctor = make_doctor(db, (time(9), time(12)), active=False)
+
+    with pytest.raises(BookingError, match="not active"):
+        book(db, doctor.id, pat.id, at(9), 30, "Check", now=NOW)
+
+
+def test_unknown_ids(db, doc, pat):
+    with pytest.raises(NotFoundError, match="Doctor"):
+        book(db, 999, pat.id, at(9), 30, "Check", now=NOW)
+    with pytest.raises(NotFoundError, match="Patient"):
+        book(db, doc.id, 999, at(9), 30, "Check", now=NOW)

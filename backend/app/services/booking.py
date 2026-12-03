@@ -5,8 +5,8 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.clock import day_bounds_utc, local_to_utc, utc_now
-from app.models import Appointment, Doctor, WorkingHours
+from app.clock import day_bounds_utc, local_to_utc, utc_now, utc_to_local
+from app.models import Appointment, Doctor, Patient, WorkingHours
 
 ALLOWED_DURATIONS = (15, 30, 45, 60)
 SLOT_MINUTES = 15
@@ -32,9 +32,7 @@ def free_slots(
     """Return every start time that is free for this doctor on a clinic-local day."""
     now = now or utc_now()
     _check_duration(duration_min)
-    doctor = db.get(Doctor, doctor_id)
-    if doctor is None:
-        raise NotFoundError("Doctor not found.")
+    doctor = _get_doctor(db, doctor_id)
     if not doctor.active:
         return []
 
@@ -56,6 +54,76 @@ def free_slots(
                 slots.append(start)
             start += timedelta(minutes=SLOT_MINUTES)
     return slots
+
+
+def validate_booking(
+    db: Session,
+    doctor_id: int,
+    patient_id: int,
+    start_at: datetime,
+    duration_min: int,
+    exclude_id: int | None = None,
+    now: datetime | None = None,
+) -> None:
+    """Raise if any rule is broken. exclude_id is an appointment being moved."""
+    now = now or utc_now()
+    doctor = _get_doctor(db, doctor_id)
+    _get_patient(db, patient_id)
+
+    if not doctor.active:
+        raise BookingError("This doctor is not active.")
+    _check_duration(duration_min)
+    local_start = utc_to_local(start_at)
+    if local_start.minute % SLOT_MINUTES or local_start.second or local_start.microsecond:
+        raise BookingError("Start time must be on a 15-minute boundary.")
+    if start_at < now:
+        raise BookingError("Appointments cannot be booked in the past.")
+
+    end_at = start_at + timedelta(minutes=duration_min)
+    blocks = _working_blocks(db, doctor_id, local_start.date())
+    if not any(start <= start_at and end_at <= end for start, end in blocks):
+        raise BookingError("This time is outside the doctor's working hours.")
+
+    if _has_clash(db, Appointment.doctor_id == doctor_id, start_at, end_at, exclude_id):
+        raise BookingError("The doctor already has an appointment at this time.")
+    if _has_clash(db, Appointment.patient_id == patient_id, start_at, end_at, exclude_id):
+        raise BookingError("The patient already has an appointment at this time.")
+
+
+def book(
+    db: Session,
+    doctor_id: int,
+    patient_id: int,
+    start_at: datetime,
+    duration_min: int,
+    reason: str,
+    now: datetime | None = None,
+) -> Appointment:
+    validate_booking(db, doctor_id, patient_id, start_at, duration_min, now=now)
+    appointment = Appointment(
+        doctor_id=doctor_id,
+        patient_id=patient_id,
+        start_at=start_at,
+        end_at=start_at + timedelta(minutes=duration_min),
+        reason=reason,
+    )
+    db.add(appointment)
+    db.commit()
+    return appointment
+
+
+def _get_doctor(db: Session, doctor_id: int) -> Doctor:
+    doctor = db.get(Doctor, doctor_id)
+    if doctor is None:
+        raise NotFoundError("Doctor not found.")
+    return doctor
+
+
+def _get_patient(db: Session, patient_id: int) -> Patient:
+    patient = db.get(Patient, patient_id)
+    if patient is None:
+        raise NotFoundError("Patient not found.")
+    return patient
 
 
 def _check_duration(duration_min: int) -> None:
@@ -80,3 +148,13 @@ def _active_overlap(start: datetime, end: datetime) -> tuple:
         Appointment.start_at < end,
         Appointment.end_at > start,
     )
+
+
+def _has_clash(
+    db: Session, who, start: datetime, end: datetime, exclude_id: int | None
+) -> bool:
+    """Check one doctor's or one patient's appointments, chosen by the who condition."""
+    query = select(Appointment.id).where(who, *_active_overlap(start, end))
+    if exclude_id is not None:
+        query = query.where(Appointment.id != exclude_id)
+    return db.scalars(query.limit(1)).first() is not None
