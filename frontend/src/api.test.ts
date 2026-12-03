@@ -120,3 +120,11 @@ test('a wrong password does not count as being signed out', async () => {
   expect(signedOut).not.toHaveBeenCalled()
   stop()
 })
+
+test('does not name a field when the whole request is wrong', async () => {
+  reply(422, {
+    detail: [{ loc: ['body'], msg: 'Value error, Working hours on the same day must not overlap' }],
+  })
+  const error = await failure(api('/doctors/1/working-hours'))
+  expect(error.message).toBe('Working hours on the same day must not overlap.')
+})

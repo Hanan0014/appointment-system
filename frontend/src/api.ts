@@ -87,8 +87,9 @@ function errorMessage(status: number, data: unknown): string {
   if (Array.isArray(detail)) {
     return (detail as ValidationItem[])
       .map(({ loc, msg }) => {
-        const field = String(loc.at(-1)).replaceAll('_', ' ')
-        return `${field}: ${msg.replace('Value error, ', '')}.`
+        const text = `${msg.replace('Value error, ', '')}.`
+        if (loc.length < 2) return text // about the whole request
+        return `${String(loc.at(-1)).replaceAll('_', ' ')}: ${text}`
       })
       .join(' ')
   }
