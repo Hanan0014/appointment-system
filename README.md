@@ -4,7 +4,7 @@ A web app for receptionists at a hospital or specialist clinic to manage doctor 
 
 Built as a pre-screening assessment for an AI Engineering Intern role.
 
-> **Status:** in progress. The backend, login page, day view, booking flow and the assistant's backend are built. The doctors page, patients page, assistant screen and deployment are still to come. Setup steps, screenshots and a demo link will be added at the end.
+> **Status:** in progress. The app's features are built, including all pages and the AI assistant. Deployment, setup steps, screenshots and a demo link are still to come.
 
 ## Contents
 
@@ -327,7 +327,14 @@ Groq was chosen: no wrong or invented values, no failures, and about five times 
 
 The practice requests were harder. With the final prompt Groq got 38 of 40: it once gave a believable but wrong date, and it followed an instruction hidden in a request. Gemini `3.5-flash-lite` was right in all 35 replies it gave, but 5 of 40 calls failed. Neither mistake can book anything, and the receptionist must check the details before confirming.
 
-Limits: 20 different requests is a small sample, the three runs repeat the same requests, and the calls were made over one evening. The results do not show that either model is always correct.
+Limits:
+
+- No model was trained. The 40 practice requests were only used to improve the prompt, and no request appears in the prompt.
+- The final requests are not fully independent. None repeats a practice request, but 5 of 20 share a sentence pattern with one and differ only in details such as the doctor or day. Both sets use the same six doctors and were drafted together by the same AI tool, then reviewed by a person.
+- The prompt was improved using Groq's mistakes, which could favour Groq.
+- 20 different requests is a small sample, the three runs repeat the same requests, and the calls were made over one evening.
+- Waiting for a rate limit was not counted as a failure. Groq's free tier allowed 200,000 tokens a day for this model, about 140 requests at the roughly 1,400 tokens each one uses. After that the assistant says it is unavailable and booking continues by hand.
+- 60 of 60 is therefore likely to be optimistic for real requests. New requests written by someone who has not seen the prompt would be a fairer test.
 
 To repeat it with your own keys, from `backend/`:
 
