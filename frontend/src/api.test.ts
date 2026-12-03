@@ -128,3 +128,17 @@ test('does not name a field when the whole request is wrong', async () => {
   const error = await failure(api('/doctors/1/working-hours'))
   expect(error.message).toBe('Working hours on the same day must not overlap.')
 })
+
+test('a request cancelled while its reply arrives is an AbortError, never empty data', async () => {
+  const body = new ReadableStream({
+    start: (stream) => stream.error(new DOMException('Aborted', 'AbortError')),
+  })
+  fetchMock.mockResolvedValueOnce(new Response(body, { status: 200 }))
+  await expect(api('/doctors')).rejects.toMatchObject({ name: 'AbortError' })
+})
+
+test('a broken successful reply is an error, never empty data', async () => {
+  fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 200 }))
+  const error = await failure(api('/doctors'))
+  expect(error.message).toBe('Something went wrong (200). Please try again.')
+})

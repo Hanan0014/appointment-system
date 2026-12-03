@@ -64,12 +64,19 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
       signal: options.signal,
     })
   } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error
+    if (isAbort(error)) throw error
     throw new ApiError(0, 'Cannot reach the server. Check your connection and try again.')
   }
 
-  const data: unknown = await response.json().catch(() => null)
-  if (response.ok) return data as T
+  let data: unknown = null
+  let readable = true
+  try {
+    data = await response.json()
+  } catch (error) {
+    if (isAbort(error)) throw error
+    readable = false // such as an HTML error page
+  }
+  if (response.ok && readable) return data as T
 
   // Ignore a late reply that belongs to an earlier login.
   if (response.status === 401 && token && token === session?.token) {
@@ -77,6 +84,10 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     signedOutListeners.forEach((listener) => listener())
   }
   throw new ApiError(response.status, errorMessage(response.status, data))
+}
+
+function isAbort(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError'
 }
 
 type ValidationItem = { loc: (string | number)[]; msg: string }
