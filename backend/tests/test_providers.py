@@ -162,7 +162,7 @@ def test_no_key_means_no_provider():
     "name, host, model",
     [
         ("groq", "api.groq.com", "openai/gpt-oss-120b"),
-        ("gemini", "generativelanguage.googleapis.com", "gemini-3.8-flash"),
+        ("gemini", "generativelanguage.googleapis.com", "gemini-3.5-flash-lite"),
     ],
 )
 def test_provider_is_chosen_by_settings(name, host, model):
