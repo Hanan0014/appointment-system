@@ -164,3 +164,22 @@ test('an inactive doctor’s appointments are still listed', async ({
   await page.goto(`/?date=${TUESDAY}`)
   await expect(cards(page, 'Dr Wilson')).toHaveCount(1)
 })
+
+test('a confirmation never stops a click on what is underneath', async ({ signedIn: page }) => {
+  await page.goto(`/?date=${TUESDAY}`)
+  const first = page.getByRole('list', { name: 'Appointments' }).getByRole('button').first()
+  await first.click()
+  const details = page.getByRole('dialog', { name: 'Appointment details' })
+  await details.getByRole('button', { name: 'Cancel appointment' }).click()
+  await details.getByRole('button', { name: 'Yes, cancel it' }).click()
+  await expect(page.getByRole('status')).not.toBeEmpty()
+  // Ask the browser what a click on the message's text would reach.
+  const box = (await page.getByRole('status').locator('p').boundingBox())!
+  const reached = await page.evaluate(
+    ([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('[role=status]')),
+    [box.x + 5, box.y + 5],
+  )
+  expect(reached, 'the message caught the click').toBe(false)
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(page.getByRole('status')).toBeEmpty()
+})

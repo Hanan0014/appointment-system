@@ -24,7 +24,7 @@ test('adds a patient', async ({ signedIn: page }) => {
   await add(page).click()
   await expect(form(page)).toHaveCount(0)
   await expect(page.getByText('yara@example.com')).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText('Added Yara Test.')
+  await expect(page.getByRole('status')).toHaveText('Added Yara Test. Welcome message recorded.')
   await page.getByRole('button', { name: 'Dismiss' }).click()
   await expect(page.getByRole('status')).toBeEmpty()
 })

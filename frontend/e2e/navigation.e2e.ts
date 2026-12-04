@@ -1,11 +1,12 @@
 import { breakApi, expect, OFFLINE, test } from './fixtures'
 
-for (const start of ['/', '/doctors', '/patients', '/doctors/2']) {
+for (const start of ['/', '/doctors', '/patients', '/doctors/2', '/messages']) {
   test(`every header link works from ${start}`, async ({ signedIn: page }) => {
     for (const [link, path, title] of [
       ['Doctors', '/doctors', 'Doctors'],
       ['Patients', '/patients', 'Patients'],
       ['Appointments', '/', 'Tuesday, 8 December 2026'],
+      ['Messages', '/messages', 'Messages'],
     ]) {
       await page.goto(start)
       await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: link }).click()
@@ -44,7 +45,7 @@ for (const start of ['/', '/doctors', '/patients', '/doctors/2']) {
   })
 
   test(`a failed load on ${start} can be tried again`, async ({ signedIn: page }) => {
-    await breakApi(page, /\/(doctors|patients|appointments)(\?|$)/)
+    await breakApi(page, /\/(doctors|patients|appointments|messages)(\?|$)/)
     // The app's own pages share these paths, so let them through.
     await page.route('http://localhost:5311/**', (route) => route.continue())
     await page.goto(start)
@@ -52,7 +53,9 @@ for (const start of ['/', '/doctors', '/patients', '/doctors/2']) {
     await page.unrouteAll()
     await page.getByRole('button', { name: 'Try again' }).click()
     await expect(page.getByRole('alert')).toHaveCount(0)
-    const text = { '/patients': 'Amara Jones', '/doctors/2': 'Weekly working hours' }[start] ?? 'Dr Chen'
+    const text =
+      { '/patients': 'Amara Jones', '/doctors/2': 'Weekly working hours', '/messages': 'No messages yet.' }[start] ??
+      'Dr Chen'
     await expect(page.getByText(text).and(page.locator(':not(option)')).first()).toBeVisible()
   })
 }
