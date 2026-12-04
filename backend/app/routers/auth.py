@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException
+import math
+
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
+from app.limits import LOGIN_FAILURES, too_many
 from app.models import User
 from app.security import (
     MAX_PASSWORD_BYTES,
@@ -55,11 +58,20 @@ class CurrentUser(BaseModel):
 
 
 @router.post("/login")
-def login(body: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse:
+def login(body: LoginRequest, request: Request, db: Session = Depends(get_db)) -> LoginResponse:
+    # Counted per email and address, so one person guessing cannot lock out everyone.
+    address = request.client.host if request.client else "unknown"
+    key = f"{body.email}|{address}"
+    if wait := LOGIN_FAILURES.wait_seconds(key):
+        minutes = math.ceil(wait / 60)
+        message = f"Too many failed sign-in attempts. Try again in {minutes} minutes."
+        raise too_many(message, wait)
+
     user = db.scalar(select(User).where(User.email == body.email))
     password_hash = user.password_hash if user else UNKNOWN_USER_HASH
     password_ok = verify_password(body.password, password_hash)
     if user is None or not password_ok:
+        LOGIN_FAILURES.record(key)
         raise HTTPException(401, "Wrong email or password.")
     return LoginResponse(access_token=create_token(user.id), name=user.name)
 

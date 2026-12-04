@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from app import models  # noqa: F401  (registers the tables on Base)
 from app.config import settings
@@ -24,6 +24,16 @@ app = FastAPI(title="Appointment Management System", lifespan=lifespan)
 allowed_origins = ["http://localhost:5173"]
 if settings.frontend_origin:
     allowed_origins.append(settings.frontend_origin)
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next) -> Response:
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"  # no guessing file types
+    response.headers["X-Frame-Options"] = "DENY"  # cannot be shown inside another site
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"  # replies may hold patient details
+    return response
+
 
 app.add_middleware(
     CORSMiddleware,

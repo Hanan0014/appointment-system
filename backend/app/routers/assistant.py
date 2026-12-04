@@ -10,6 +10,7 @@ from app.ai.intent import LLMProvider
 from app.ai.providers import get_provider
 from app.clock import get_now
 from app.db import get_db
+from app.limits import limit_assistant
 from app.schemas import no_null_characters
 from app.security import get_current_user
 
@@ -31,7 +32,7 @@ def status(provider: LLMProvider | None = Depends(get_provider)) -> dict[str, bo
     return {"enabled": provider is not None}
 
 
-@router.post("/parse")
+@router.post("/parse", dependencies=[Depends(limit_assistant)])
 def parse(
     body: ParseRequest,
     db: Session = Depends(get_db),
@@ -42,3 +43,4 @@ def parse(
     if provider is None:
         raise HTTPException(503, "The assistant is not set up.")
     return parse_request(db, provider, body.text, now)
+
