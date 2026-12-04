@@ -25,7 +25,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext value={show}>
       {children}
       {/* Always present, so screen readers announce each new message. */}
-      <div role="status" aria-live="polite" className="fixed inset-x-4 bottom-4 z-50 flex justify-center sm:inset-x-auto sm:right-6">
+      {/* Bottom left, away from the Edit and Book buttons on the right of each page. */}
+      <div role="status" aria-live="polite" className="fixed inset-x-4 bottom-4 z-50 flex justify-center sm:inset-x-auto sm:left-6">
         {message && (
           <div className="flex max-w-md items-start gap-3 rounded-xl bg-ink px-4 py-3 text-white shadow-lg">
             <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-[#78be20]" />
