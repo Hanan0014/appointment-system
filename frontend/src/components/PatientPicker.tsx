@@ -1,6 +1,6 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import type { Patient } from '../types'
-import PatientForm from './PatientForm'
 import usePatientSearch from './usePatientSearch'
 
 type Props = {
@@ -9,10 +9,9 @@ type Props = {
   onPick: (patient: Patient | null) => void
 }
 
-/** Search for a patient, or add a new one without leaving the booking. */
+/** Search for an existing patient. New patients are added on the Patients page. */
 export default function PatientPicker({ patient, initialQuery, onPick }: Props) {
   const [query, setQuery] = useState(initialQuery)
-  const [adding, setAdding] = useState(false)
   const { results, error } = usePatientSearch(query)
 
   if (patient) {
@@ -26,16 +25,6 @@ export default function PatientPicker({ patient, initialQuery, onPick }: Props) 
           Change
         </button>
       </p>
-    )
-  }
-
-  if (adding) {
-    return (
-      <PatientForm
-        cancelLabel="Back to search"
-        onSaved={onPick}
-        onCancel={() => setAdding(false)}
-      />
     )
   }
 
@@ -78,9 +67,13 @@ export default function PatientPicker({ patient, initialQuery, onPick }: Props) 
           )}
         </ul>
       )}
-      <button type="button" className="link mt-2 text-sm" onClick={() => setAdding(true)}>
-        Add a new patient
-      </button>
+      <p className="mt-2 text-sm text-muted">
+        Not listed? Add new patients on the{' '}
+        <Link to="/patients" className="link">
+          Patients page
+        </Link>
+        .
+      </p>
     </div>
   )
 }
