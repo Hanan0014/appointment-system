@@ -3,6 +3,7 @@ import { RequireAuth } from './auth'
 import Layout from './components/Layout'
 import DayView from './pages/DayView'
 import Doctors from './pages/Doctors'
+import DoctorSchedule from './pages/DoctorSchedule'
 import Login from './pages/Login'
 import Patients from './pages/Patients'
 
@@ -19,6 +20,7 @@ export default function App() {
       >
         <Route index element={<DayView />} />
         <Route path="doctors" element={<Doctors />} />
+        <Route path="doctors/:doctorId" element={<DoctorSchedule />} />
         <Route path="patients" element={<Patients />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

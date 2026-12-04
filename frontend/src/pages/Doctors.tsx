@@ -1,14 +1,14 @@
-import { Clock, Pencil, Plus, Stethoscope } from 'lucide-react'
+import { CalendarDays, Clock, Pencil, Plus, Stethoscope } from 'lucide-react'
 import { useEffect, useState, type SubmitEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { api, ApiError } from '../api'
 import Avatar from '../components/Avatar'
-import HoursEditor from '../components/HoursEditor'
 import PageHeader from '../components/PageHeader'
 import { useToast } from '../components/Toast'
 import { describeWeek } from '../hours'
 import type { Doctor, HoursBlock } from '../types'
 
-type Open = { id: number; part: 'details' | 'hours' } | 'new' | null
+type Open = number | 'new' | null
 
 export default function Doctors() {
   const [doctors, setDoctors] = useState<Doctor[] | null>(null)
@@ -18,6 +18,7 @@ export default function Doctors() {
   const [reload, setReload] = useState(0)
   const [open, setOpen] = useState<Open>(null)
   const toast = useToast()
+  const navigate = useNavigate()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -63,8 +64,7 @@ export default function Doctors() {
             onCancel={close}
             onSaved={(doctor) => {
               toast(`Added ${doctor.name}. Now add their working hours.`)
-              refresh()
-              setOpen({ id: doctor.id, part: 'hours' }) // without hours nobody can book them
+              navigate(`/doctors/${doctor.id}#hours-title`) // without hours nobody can book them
             }}
           />
         </section>
@@ -82,12 +82,12 @@ export default function Doctors() {
 
       <ul className="grid gap-4 lg:grid-cols-2">
         {doctors?.map((doctor) => {
-          const part = open !== 'new' && open?.id === doctor.id ? open.part : null
+          const editing = open === doctor.id
           const blocks = hours[doctor.id]
           const week = blocks ? describeWeek(blocks) : null
           return (
-            <li key={doctor.id} aria-label={doctor.name} className={`card p-5 ${part ? 'lg:col-span-2' : ''}`}>
-              {part === 'details' ? (
+            <li key={doctor.id} aria-label={doctor.name} className="card p-5">
+              {editing ? (
                 <DoctorForm
                   doctor={doctor}
                   onCancel={close}
@@ -126,28 +126,17 @@ export default function Doctors() {
                     <button
                       type="button"
                       className="button-plain"
-                      onClick={() => setOpen({ id: doctor.id, part: 'details' })}
+                      onClick={() => setOpen(doctor.id)}
                     >
                       <Pencil aria-hidden className="size-4" />
                       Edit
                     </button>
-                    <button
-                      type="button"
-                      className="button-plain"
-                      onClick={() => setOpen({ id: doctor.id, part: 'hours' })}
-                    >
-                      <Clock aria-hidden className="size-4" />
-                      Working hours
-                    </button>
+                    <Link to={`/doctors/${doctor.id}`} className="button-plain">
+                      <CalendarDays aria-hidden className="size-4" />
+                      View schedule
+                    </Link>
                   </div>
                 </>
-              )}
-              {part === 'hours' && (
-                <HoursEditor
-                  doctorId={doctor.id}
-                  onSaved={(blocks) => setHours((all) => ({ ...all, [doctor.id]: blocks }))}
-                  onClose={close}
-                />
               )}
             </li>
           )

@@ -1,33 +1,45 @@
 import { Plus } from 'lucide-react'
-import { describeDay } from '../hours'
+import type { ReactNode } from 'react'
 import { clinicMinutes, formatClinicTime, formatMinutes, toMinutes } from '../time'
-import type { Appointment, Doctor, HoursBlock } from '../types'
-import Avatar from './Avatar'
+import type { Appointment, HoursBlock } from '../types'
 import { STATUS } from './status'
 
 const PX_PER_MINUTE = 1.6 // 15 minutes is 24 pixels
 const STEP = 15
 
-type Props = {
-  doctors: Doctor[]
+/** One column of the grid: a doctor on a day. */
+export type ScheduleColumn = {
+  key: string
+  /** Names the column for screen readers, such as "Dr Wilson" or "Monday, 7 December 2026". */
+  label: string
+  header: ReactNode
+  doctorId: number
+  date: string
+  /** Ends the free-time button names, such as "with Dr Wilson". */
+  bookLabel: string
+  /** Working hours on this column's day. */
+  hours: HoursBlock[]
   appointments: Appointment[]
-  /** Each doctor's working hours on this weekday. */
-  hours: Record<number, HoursBlock[]>
-  /** Minutes after midnight now, if the day shown is today. Earlier times are not offered. */
+  /** False for past days and inactive doctors. */
+  canBook: boolean
+  /** Minutes after midnight now, if the column is today. Earlier times are not offered. */
   nowMinutes: number | null
-  isPast: boolean
+}
+
+type Props = {
+  columns: ScheduleColumn[]
   onOpen: (appointment: Appointment) => void
-  onBook: (doctorId: number, minutes: number, duration: number) => void
+  onBook: (column: ScheduleColumn, minutes: number, duration: number) => void
 }
 
 type Placed = { appointment: Appointment; top: number; height: number; lane: number; lanes: number }
 
-/** A column per doctor, with hours down the side, like a paper appointment book. */
-export default function DaySchedule(props: Props) {
-  const { doctors, appointments, hours, nowMinutes } = props
-  const times = appointments.flatMap((a) => [clinicMinutes(a.start_at), clinicMinutes(a.end_at)])
-  const blockTimes = Object.values(hours).flat().flatMap((b) => [toMinutes(b.start_time), toMinutes(b.end_time)])
-  const all = [...times, ...blockTimes]
+/** Time down the side and a column each, like a paper appointment book. */
+export default function DaySchedule({ columns, onOpen, onBook }: Props) {
+  const all = columns.flatMap((c) => [
+    ...c.appointments.flatMap((a) => [clinicMinutes(a.start_at), clinicMinutes(a.end_at)]),
+    ...c.hours.flatMap((b) => [toMinutes(b.start_time), toMinutes(b.end_time)]),
+  ])
   // Whole hours that cover every working block and appointment, 9 to 5 if there are none.
   const first = all.length ? Math.floor(Math.min(...all) / 60) * 60 : 9 * 60
   const last = all.length ? Math.ceil(Math.max(...all) / 60) * 60 : 17 * 60
@@ -39,33 +51,14 @@ export default function DaySchedule(props: Props) {
     <div className="card overflow-x-auto">
       <div
         className="grid min-w-full"
-        style={{ gridTemplateColumns: `4rem repeat(${doctors.length}, minmax(11rem, 1fr))` }}
+        style={{ gridTemplateColumns: `4rem repeat(${columns.length}, minmax(11rem, 1fr))` }}
       >
         <div className="sticky left-0 z-20 border-b border-line bg-white" />
-        {doctors.map((doctor) => {
-          const list = appointments.filter((a) => a.doctor_id === doctor.id && a.status !== 'cancelled')
-          const today = describeDay(hours[doctor.id] ?? [])
-          return (
-            <div key={doctor.id} className="border-b border-l border-line p-3">
-              <div className="flex items-center gap-2">
-                <Avatar name={doctor.name} size="sm" />
-                <div className="min-w-0">
-                  <h2 className="truncate font-semibold">
-                    {doctor.name}
-                    {!doctor.active && <span className="font-normal text-muted"> (inactive)</span>}
-                  </h2>
-                  <p className="truncate text-xs text-muted">{doctor.specialty}</p>
-                </div>
-              </div>
-              <p className="mt-2 text-xs text-muted">{today ? `Working ${today}` : 'Not working today'}</p>
-              <p className="mt-1">
-                <span className="tag bg-brand-soft text-brand-dark">
-                  {list.length} {list.length === 1 ? 'appointment' : 'appointments'}
-                </span>
-              </p>
-            </div>
-          )
-        })}
+        {columns.map((column) => (
+          <div key={column.key} className="border-b border-l border-line p-3">
+            {column.header}
+          </div>
+        ))}
 
         <div aria-hidden className="sticky left-0 z-10 bg-white" style={{ height }}>
           {hourMarks.slice(0, -1).map((minutes) => (
@@ -79,35 +72,41 @@ export default function DaySchedule(props: Props) {
           ))}
         </div>
 
-        {doctors.map((doctor) => (
-          <Column key={doctor.id} {...props} doctor={doctor} first={first} height={height} y={y} hourMarks={hourMarks} nowMinutes={nowMinutes} />
+        {columns.map((column) => (
+          <Column
+            key={column.key}
+            column={column}
+            height={height}
+            y={y}
+            hourMarks={hourMarks}
+            onOpen={onOpen}
+            onBook={onBook}
+          />
         ))}
       </div>
     </div>
   )
 }
 
-type ColumnProps = Props & {
-  doctor: Doctor
-  first: number
+type ColumnProps = Omit<Props, 'columns'> & {
+  column: ScheduleColumn
   height: number
   y: (minutes: number) => number
   hourMarks: number[]
 }
 
-function Column({ doctor, appointments, hours, nowMinutes, isPast, onOpen, onBook, height, y, hourMarks }: ColumnProps) {
-  const own = appointments.filter((a) => a.doctor_id === doctor.id)
-  const busy = own
+function Column({ column, height, y, hourMarks, onOpen, onBook }: ColumnProps) {
+  const busy = column.appointments
     .filter((a) => a.status !== 'cancelled')
     .map((a) => [clinicMinutes(a.start_at), clinicMinutes(a.end_at)])
-  const blocks = (hours[doctor.id] ?? []).map((b) => [toMinutes(b.start_time), toMinutes(b.end_time)])
+  const blocks = column.hours.map((b) => [toMinutes(b.start_time), toMinutes(b.end_time)])
 
   // Free quarter hours a receptionist can click. The booking form still checks them.
   const free: { minutes: number; room: number }[] = []
-  if (doctor.active && !isPast) {
+  if (column.canBook) {
     for (const [start, end] of blocks) {
       for (let minutes = start; minutes + STEP <= end; minutes += STEP) {
-        if (nowMinutes !== null && minutes < nowMinutes) continue
+        if (column.nowMinutes !== null && minutes < column.nowMinutes) continue
         if (busy.some(([s, e]) => s < minutes + STEP && e > minutes)) continue
         const nextBusy = Math.min(end, ...busy.map(([s]) => s).filter((s) => s >= minutes + STEP))
         free.push({ minutes, room: nextBusy - minutes })
@@ -117,7 +116,7 @@ function Column({ doctor, appointments, hours, nowMinutes, isPast, onOpen, onBoo
 
   return (
     <section
-      aria-label={doctor.name}
+      aria-label={column.label}
       className="relative border-l border-line bg-[repeating-linear-gradient(135deg,#f7f9fa_0_8px,#eef2f3_8px_16px)]"
       style={{ height }}
     >
@@ -131,16 +130,16 @@ function Column({ doctor, appointments, hours, nowMinutes, isPast, onOpen, onBoo
         <button
           key={minutes}
           type="button"
-          aria-label={`Book ${formatMinutes(minutes)} with ${doctor.name}`}
-          onClick={() => onBook(doctor.id, minutes, room >= 30 ? 30 : 15)}
-          className="group absolute inset-x-1 flex cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-semibold text-brand opacity-0 hover:bg-brand-soft hover:opacity-100 focus-visible:opacity-100"
+          aria-label={`Book ${formatMinutes(minutes)} ${column.bookLabel}`}
+          onClick={() => onBook(column, minutes, room >= 30 ? 30 : 15)}
+          className="absolute inset-x-1 flex cursor-pointer items-center gap-1 rounded-md px-2 text-xs font-semibold text-brand opacity-0 hover:bg-brand-soft hover:opacity-100 focus-visible:opacity-100"
           style={{ top: y(minutes) + 1, height: STEP * PX_PER_MINUTE - 2 }}
         >
           <Plus aria-hidden className="size-3.5" />
           {formatMinutes(minutes)}
         </button>
       ))}
-      {place(own, y).map(({ appointment, top, height: tall, lane, lanes }) => {
+      {place(column.appointments, y).map(({ appointment, top, height: tall, lane, lanes }) => {
         const style = STATUS[appointment.status]
         return (
           <button
@@ -167,8 +166,8 @@ function Column({ doctor, appointments, hours, nowMinutes, isPast, onOpen, onBoo
           </button>
         )
       })}
-      {nowMinutes !== null && (
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 z-[2] border-t-2 border-danger" style={{ top: y(nowMinutes) }}>
+      {column.nowMinutes !== null && (
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 z-[2] border-t-2 border-danger" style={{ top: y(column.nowMinutes) }}>
           <span className="absolute -top-1.5 -left-1 size-3 rounded-full bg-danger" />
         </div>
       )}

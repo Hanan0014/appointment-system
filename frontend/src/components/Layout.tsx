@@ -31,7 +31,7 @@ export default function Layout() {
               <NavLink
                 key={to}
                 to={to}
-                end
+                end={to === '/'} // a doctor's own page still highlights Doctors
                 className={({ isActive }) =>
                   `flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold ${
                     isActive ? 'bg-white text-brand-dark' : 'text-white hover:bg-white/15'

@@ -91,3 +91,9 @@ export function ageOn(born: string, day: string): number {
   const years = Number(day.slice(0, 4)) - Number(born.slice(0, 4))
   return day.slice(5) < born.slice(5) ? years - 1 : years
 }
+
+/** The Monday of the week that holds a YYYY-MM-DD date. */
+export function mondayOf(ymd: string): string {
+  const weekday = (new Date(`${ymd}T00:00:00Z`).getUTCDay() + 6) % 7 // Monday is 0
+  return addDays(ymd, -weekday)
+}
