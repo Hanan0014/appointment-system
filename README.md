@@ -67,11 +67,11 @@ This version is not expected to reduce no-shows or bring in new patients on its 
 | Area | What the receptionist can do |
 |---|---|
 | Login | Sign in with a single receptionist role |
-| Day view | A time grid with a column per doctor, their working hours, counts by status and a line for now |
-| Booking | Click a free time on the grid, or choose a doctor, date, duration, free time, patient and reason |
+| Day view | The day's appointments as cards in time order, with a doctor filter and counts by status |
+| Booking | Choose a doctor, date, duration, free time, patient and description, or click a free time on a doctor's schedule |
 | Appointments | Open one to see who booked it, then reschedule, cancel or mark as completed |
-| Doctors | Add and edit doctors and their weekly hours, including split shifts |
-| Patients | Search by name or phone, add and edit |
+| Doctors | Add and edit doctors. Each doctor's schedule page shows their week as a time grid, with working hours set per day, including breaks |
+| Patients | A full-width table with date of birth, age, phone and email. Search by name or phone, add and edit. New patients are added here, not in the booking form |
 | AI assistant | Type or say a request in plain English, check it, and choose from real free times |
 
 Every save shows a short confirmation, such as "Booked: Grace Murphy with Dr Perera, Friday, 11 December 2026 at 9:15 am."
@@ -82,7 +82,8 @@ The style follows patterns shared by clinic and health websites, including Clini
 
 - A grey-tinted page with dark text, which the NHS recommends to reduce glare, one blue for actions, green for success and red for errors only.
 - A top bar with three clearly labelled sections and icons.
-- A schedule laid out like an appointment book, with time down the side.
+- Appointments as cards in time order, and each doctor's week laid out like an appointment book, with time down the side.
+- Errors in working hours listed in a summary at the top, linked to each day, as the NHS error summary pattern recommends.
 - Status shown with a word as well as a colour, so colour is never the only signal.
 - A yellow and black focus ring for keyboard users, and a link to skip the header.
 - Dates written out in full, because 04/12 and 12/04 are easy to confuse.
@@ -326,9 +327,9 @@ Run steps will be added with the first working version. Local use will need Pyth
 - **AI:** fake provider tests, plus the [model comparison](#comparing-the-ai-models).
 - **Frontend:** clinic time shown correctly from another timezone.
 - **Limits and security:** login lock, assistant limits, security headers and who changed what.
-- **Browser:** 132 Playwright tests in Chrome cover every page, the validation and error messages, broken connections, the limits and voice input with a fake microphone. They use a separate database, a fixed clock and a fake AI. A recorder fails the run if any enabled button, link or field that appeared was never used (87 of 87 used).
+- **Browser:** 149 Playwright tests in Chrome cover every page, the validation and error messages, broken connections, the limits and voice input with a fake microphone. They use a separate database, a fixed clock and a fake AI. A recorder fails the run if any enabled button, link or field that appeared was never used (99 of 99 used).
 
-On 4 December 2026: 389 backend tests, 26 frontend unit tests and 132 browser tests passed.
+On 4 December 2026: 389 backend tests, 34 frontend unit tests and 149 browser tests passed.
 
 ### Comparing the AI models
 
