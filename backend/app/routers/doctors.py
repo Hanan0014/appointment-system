@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.clock import get_now
 from app.db import get_db
-from app.models import Doctor, WorkingHours
+from app.models import Doctor, User, WorkingHours
 from app.schemas import (
     Availability,
     ClinicDate,
@@ -19,6 +19,7 @@ from app.schemas import (
     WeeklyHours,
 )
 from app.security import get_current_user
+from app.services import messages
 from app.services.booking import NotFoundError, free_slots
 
 router = APIRouter(
@@ -39,10 +40,14 @@ def list_doctors(db: Session = Depends(get_db)):
 
 
 @router.post("", response_model=DoctorOut, status_code=201)
-def create_doctor(body: DoctorCreate, db: Session = Depends(get_db)):
+def create_doctor(
+    body: DoctorCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
     doctor = Doctor(**body.model_dump())
     db.add(doctor)
     db.commit()
+    messages.safely(messages.welcome_doctor, db, doctor, user.id)
+    db.refresh(doctor)
     return doctor
 
 

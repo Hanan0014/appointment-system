@@ -106,6 +106,8 @@ class Output(BaseModel):
 class DoctorCreate(BaseModel):
     name: Text
     specialty: Text
+    email: Email | None = None
+    phone: Text | None = None
 
 
 class DoctorUpdate(BaseModel):
@@ -114,6 +116,8 @@ class DoctorUpdate(BaseModel):
     name: Text = ""
     specialty: Text = ""
     active: bool = True
+    email: Email | None = None
+    phone: Text | None = None
 
 
 class DoctorOut(Output):
@@ -121,6 +125,8 @@ class DoctorOut(Output):
     name: str
     specialty: str
     active: bool
+    email: str | None
+    phone: str | None
 
 
 class HoursBlock(Output):
@@ -199,3 +205,19 @@ class AppointmentOut(BaseModel):
     status: str
     booked_by: str | None
     changed_by: str | None
+
+
+class MessageOut(Output):
+    id: int
+    created_at: UtcOutput
+    event: str
+    recipient_type: str
+    recipient_name: str
+    channel: str | None
+    address: str | None
+    body: str
+    status: str
+    appointment_id: int | None
+    patient_id: int | None
+    doctor_id: int | None
+    sent_by: str | None = None

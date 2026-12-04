@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse, Response
 from app import models  # noqa: F401  (registers the tables on Base)
 from app.config import settings
 from app.db import Base, engine
-from app.routers import appointments, assistant, auth, doctors, patients
+from app.routers import appointments, assistant, auth, doctors, messages, patients
 from app.services.booking import BookingError, NotFoundError
 
 
@@ -47,6 +47,7 @@ app.include_router(doctors.router)
 app.include_router(patients.router)
 app.include_router(appointments.router)
 app.include_router(assistant.router)
+app.include_router(messages.router)
 
 
 @app.exception_handler(RequestValidationError)

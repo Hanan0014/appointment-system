@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.clock import local_to_utc, utc_now, utc_to_local
 from app.config import settings
 from app.db import Base, SessionLocal, engine
-from app.models import Appointment, Doctor, Patient, User, WorkingHours
+from app.models import Appointment, Doctor, Message, Patient, User, WorkingHours
 from app.security import hash_password
 from app.services.booking import book, free_slots
 
@@ -24,12 +24,16 @@ WORKING_DAYS = 15
 PER_DAY = 3
 WEEKDAYS = range(5)  # Monday to Friday
 
-# Name, specialty, working blocks. Dr Perera has a split shift.
+# Name, specialty, working blocks, email, phone. Dr Perera has a split shift. Dr Rossi has
+# no email, to show messages sent by SMS instead. Phones are from the range reserved for fiction.
 DOCTORS = [
-    ("Dr Perera", "Cardiology", [(time(9), time(12)), (time(13), time(17))]),
-    ("Dr Wilson", "GP", [(time(9), time(17))]),
-    ("Dr Chen", "Dermatology", [(time(9), time(15))]),
-    ("Dr Rossi", "Orthopaedics", [(time(10), time(17))]),
+    (
+        "Dr Perera", "Cardiology", [(time(9), time(12)), (time(13), time(17))],
+        "perera@clinic.test", "0491 572 549",
+    ),
+    ("Dr Wilson", "GP", [(time(9), time(17))], "wilson@clinic.test", "0491 572 665"),
+    ("Dr Chen", "Dermatology", [(time(9), time(15))], "chen@clinic.test", "0491 572 983"),
+    ("Dr Rossi", "Orthopaedics", [(time(10), time(17))], None, "0491 573 087"),
 ]
 
 # Invented people. The numbers are from the range reserved for fiction in Australia.
@@ -55,11 +59,14 @@ def seed(db: Session, now: datetime) -> bool:
         return False
 
     db.add(User(email=DEMO_EMAIL, password_hash=hash_password(DEMO_PASSWORD), name="Reception"))
-    doctors = [Doctor(name=name, specialty=specialty) for name, specialty, _ in DOCTORS]
+    doctors = [
+        Doctor(name=name, specialty=specialty, email=email, phone=phone)
+        for name, specialty, _, email, phone in DOCTORS
+    ]
     patients = [Patient(full_name=n, phone=p, date_of_birth=born) for n, p, born in PATIENTS]
     db.add_all(doctors + patients)
     db.flush()  # gives the doctors their ids
-    for doctor, (_, _, blocks) in zip(doctors, DOCTORS):
+    for doctor, (_, _, blocks, _, _) in zip(doctors, DOCTORS):
         for weekday in WEEKDAYS:
             for start, end in blocks:
                 db.add(
@@ -114,7 +121,7 @@ def _book_upcoming(db, doctors, patients, now: datetime) -> None:
 
 def delete_all(db: Session) -> None:
     # Children first, because foreign keys block deleting a parent that is in use.
-    for model in (Appointment, WorkingHours, Patient, Doctor, User):
+    for model in (Message, Appointment, WorkingHours, Patient, Doctor, User):
         db.execute(delete(model))
     db.commit()
 

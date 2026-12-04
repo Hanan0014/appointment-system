@@ -45,6 +45,7 @@ def test_edit_changes_only_the_fields_sent(api, doctor_id):
     assert response.status_code == 200
     assert response.json() == {
         "id": doctor_id, "name": "Dr A", "specialty": "GP", "active": False,
+        "email": None, "phone": None,
     }
 
 
@@ -149,3 +150,13 @@ def test_unknown_doctor(api, doctor_id, status):
     assert api.get(f"/doctors/{doctor_id}/working-hours").status_code == status
     assert put_hours(api, doctor_id, MON_9_TO_12).status_code == status
     assert availability(api, doctor_id).status_code == status
+
+
+def test_doctor_contact_details(api):
+    body = {"name": "Dr C", "specialty": "GP", "email": " c@clinic.test ", "phone": "0491 570 110"}
+    doctor = api.post("/doctors", json=body).json()
+
+    assert (doctor["email"], doctor["phone"]) == ("c@clinic.test", "0491 570 110")
+    cleared = api.patch(f"/doctors/{doctor['id']}", json={"email": None, "phone": None}).json()
+    assert (cleared["email"], cleared["phone"]) == (None, None)
+    assert api.post("/doctors", json={**body, "email": "not-an-email"}).status_code == 422

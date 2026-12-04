@@ -3,9 +3,10 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
-from app.models import Patient
+from app.models import Patient, User
 from app.schemas import Id, PatientCreate, PatientOut, PatientUpdate, SearchText
 from app.security import get_current_user
+from app.services import messages
 from app.services.booking import NotFoundError
 
 MAX_RESULTS = 20
@@ -31,10 +32,14 @@ def search_patients(q: SearchText = "", db: Session = Depends(get_db)):
 
 
 @router.post("", response_model=PatientOut, status_code=201)
-def create_patient(body: PatientCreate, db: Session = Depends(get_db)):
+def create_patient(
+    body: PatientCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
     patient = Patient(**body.model_dump())
     db.add(patient)
     db.commit()
+    messages.safely(messages.welcome_patient, db, patient, user.id)
+    db.refresh(patient)
     return patient
 
 

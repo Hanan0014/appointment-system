@@ -9,7 +9,7 @@ from app.db import get_db
 from app.models import Appointment, Doctor, Patient, User
 from app.schemas import AppointmentCreate, AppointmentMove, AppointmentOut, ClinicDate, Id
 from app.security import get_current_user
-from app.services import booking
+from app.services import booking, messages
 
 # The same users table is joined twice, so each join needs its own name.
 BookedBy = aliased(User)
@@ -68,6 +68,7 @@ def book_appointment(
     user: User = Depends(get_current_user),
 ) -> AppointmentOut:
     appointment = booking.book(db, **body.model_dump(), now=now, user_id=user.id)
+    messages.safely(messages.send_booked, db, appointment, user.id)
     return _to_out(db, appointment)
 
 
@@ -79,9 +80,12 @@ def reschedule_appointment(
     now: datetime = Depends(get_now),
     user: User = Depends(get_current_user),
 ) -> AppointmentOut:
+    before = db.get(Appointment, appointment_id)
+    old_start = before.start_at if before else None  # read now, because rescheduling changes it
     appointment = booking.reschedule(
         db, appointment_id, **body.model_dump(), now=now, user_id=user.id
     )
+    messages.safely(messages.send_rescheduled, db, appointment, old_start, user.id)
     return _to_out(db, appointment)
 
 
@@ -89,7 +93,9 @@ def reschedule_appointment(
 def cancel_appointment(
     appointment_id: Id, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ) -> AppointmentOut:
-    return _to_out(db, booking.cancel(db, appointment_id, user_id=user.id))
+    appointment = booking.cancel(db, appointment_id, user_id=user.id)
+    messages.safely(messages.send_cancelled, db, appointment, user.id)
+    return _to_out(db, appointment)
 
 
 @router.post("/{appointment_id}/complete")

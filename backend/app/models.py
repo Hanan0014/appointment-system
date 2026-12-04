@@ -23,6 +23,9 @@ class Doctor(Base):
     name: Mapped[str]
     specialty: Mapped[str]
     active: Mapped[bool] = mapped_column(default=True)
+    # Where messages go. Email is used first, then phone for SMS.
+    email: Mapped[str | None]
+    phone: Mapped[str | None]
 
 
 class WorkingHours(Base):
@@ -79,3 +82,27 @@ class Appointment(Base):
     updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+class Message(Base):
+    """A message to a patient or doctor, kept as a record of what was sent.
+
+    In this demo nothing leaves the server: status is "demo", or "no_contact" when a doctor
+    has no email or phone. A real SMS or email service would send each one and set "sent".
+    """
+
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    event: Mapped[str]  # booked, rescheduled, cancelled or welcome
+    recipient_type: Mapped[str]  # patient or doctor
+    recipient_name: Mapped[str]
+    channel: Mapped[str | None]  # sms or email
+    address: Mapped[str | None]  # the phone number or email address
+    body: Mapped[str]
+    status: Mapped[str]
+    appointment_id: Mapped[int | None] = mapped_column(ForeignKey("appointments.id"), index=True)
+    patient_id: Mapped[int | None] = mapped_column(ForeignKey("patients.id"))
+    doctor_id: Mapped[int | None] = mapped_column(ForeignKey("doctors.id"))
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))

@@ -186,3 +186,41 @@ def test_prod_seed_without_reset_is_allowed(db, run):
     run(app_env="prod")
 
     assert count(db, Doctor) == 4
+
+
+def test_doctors_have_invented_contact_details(db):
+    seed.seed(db, NOW)
+
+    contacts = {d.name: (d.email, d.phone) for d in db.scalars(select(Doctor))}
+    assert contacts["Dr Perera"] == ("perera@clinic.test", "0491 572 549")
+    assert contacts["Dr Rossi"][0] is None  # shows the SMS fallback
+    assert all(phone.startswith("0491 57") for _, phone in contacts.values())
+
+
+def test_reset_also_deletes_messages(db, run):
+    from app.models import Message
+
+    seed.seed(db, NOW)
+    appointment = db.scalar(select(Appointment))
+    db.add(Message(event="booked", recipient_type="patient", recipient_name="P", body="x",
+                   status="demo", appointment_id=appointment.id))
+    db.commit()
+
+    run("--reset")
+
+    assert count(db, Message) == 0
+    assert count(db, Appointment) == 48
+
+
+def test_delete_all_handles_messages(db):
+    from app.models import Message
+
+    seed.seed(db, NOW)
+    appointment = db.scalar(select(Appointment))
+    db.add(Message(event="booked", recipient_type="patient", recipient_name="P", body="x",
+                   status="demo", appointment_id=appointment.id))
+    db.commit()
+
+    seed.delete_all(db)
+
+    assert count(db, Message) == count(db, Appointment) == 0
