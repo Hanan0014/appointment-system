@@ -4,6 +4,10 @@ import {
   formatClinicDate,
   formatClinicTime,
   formatDay,
+  formatMinutes,
+  toMinutes,
+  clinicMinutes,
+  ageOn,
   isDate,
   todayInClinic,
 } from './time'
@@ -46,4 +50,23 @@ test('accepts only real dates the API supports', () => {
   for (const bad of ['', 'abc', '2026-02-31', '1999-12-31', '2101-01-01', '20261-01-01']) {
     expect(isDate(bad)).toBe(false)
   }
+})
+
+test('clinic minutes are Melbourne time, in summer and winter', () => {
+  expect(clinicMinutes('2026-12-06T22:15:00Z')).toBe(555)
+  expect(clinicMinutes('2026-07-05T23:00:00Z')).toBe(540)
+  expect(clinicMinutes('2026-12-07T13:00:00Z')).toBe(0)
+})
+
+test('minutes are shown as clock times', () => {
+  expect([0, 555, 720, 1035].map(formatMinutes)).toEqual([
+    '12:00 am', '9:15 am', '12:00 pm', '5:15 pm',
+  ])
+  expect(toMinutes('09:15')).toBe(555)
+})
+
+test('age counts a birthday only once it has passed', () => {
+  expect(ageOn('1990-12-08', '2026-12-07')).toBe(35)
+  expect(ageOn('1990-12-08', '2026-12-08')).toBe(36)
+  expect(ageOn('2000-02-29', '2026-03-01')).toBe(26)
 })

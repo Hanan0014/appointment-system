@@ -1,109 +1,105 @@
+import { CalendarClock, CheckCircle2, Clock, FileText, UserRound, XCircle } from 'lucide-react'
 import { useState } from 'react'
 import { api, ApiError } from '../api'
-import { formatClinicTime } from '../time'
+import { formatClinicDate, formatClinicTime } from '../time'
 import type { Appointment } from '../types'
-
-const badge = {
-  booked: 'bg-teal-100 text-teal-900',
-  completed: 'bg-slate-200 text-slate-800',
-  cancelled: 'bg-slate-100 text-slate-600',
-}
+import { STATUS } from './status'
 
 type Props = {
   appointment: Appointment
   now: number
   onReschedule: () => void
-  onChanged: () => void
+  onChanged: (message?: string) => void
 }
 
+/** Details of one appointment, with the actions allowed for its status. */
 export default function AppointmentCard({ appointment, now, onReschedule, onChanged }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const { id, status, start_at, end_at } = appointment
-  const cancelled = status === 'cancelled'
+  const started = now >= Date.parse(start_at)
 
   async function run(action: 'cancel' | 'complete') {
     setSending(true)
     setError('')
     try {
       await api(`/appointments/${id}/${action}`, { method: 'POST' })
+      const done = action === 'cancel' ? 'Cancelled' : 'Completed'
+      onChanged(`${done}: ${appointment.patient_name} with ${appointment.doctor_name}.`)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
+      onChanged() // someone else may have changed it, so show the latest
     }
     setSending(false)
     setConfirming(false)
-    onChanged() // after an error too, because someone else may have changed it
   }
 
+  const details = [
+    { icon: UserRound, text: appointment.patient_name },
+    { icon: CalendarClock, text: formatClinicDate(start_at) },
+    { icon: Clock, text: `${formatClinicTime(start_at)} to ${formatClinicTime(end_at)}` },
+    { icon: FileText, text: appointment.reason },
+  ]
+
   return (
-    <li
-      className={`rounded-lg border border-slate-200 p-3 text-sm ${cancelled ? 'bg-slate-50 text-slate-600' : 'bg-white'}`}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <p className={`font-medium ${cancelled ? 'line-through' : 'text-slate-900'}`}>
-          {formatClinicTime(start_at)} to {formatClinicTime(end_at)}
-        </p>
-        <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badge[status]}`}>
-          {status}
-        </span>
+    <div className="space-y-4 p-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`tag ${STATUS[status].tag}`}>{STATUS[status].label}</span>
+        <span className="text-sm text-muted">with {appointment.doctor_name}</span>
       </div>
-      <p className="mt-1 wrap-anywhere">{appointment.patient_name}</p>
-      <p className="wrap-anywhere text-slate-600">{appointment.reason}</p>
+      <ul className="space-y-2">
+        {details.map(({ icon: Icon, text }) => (
+          <li key={text} className="flex items-start gap-3">
+            <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-muted" />
+            <span className={`wrap-anywhere ${status === 'cancelled' ? 'line-through' : ''}`}>{text}</span>
+          </li>
+        ))}
+      </ul>
+      {(appointment.booked_by || appointment.changed_by) && (
+        <p className="text-sm text-muted">
+          {appointment.booked_by && `Booked by ${appointment.booked_by}. `}
+          {appointment.changed_by && `Last changed by ${appointment.changed_by}.`}
+        </p>
+      )}
 
       {status === 'booked' && !confirming && (
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-          <button type="button" className="link" disabled={sending} onClick={onReschedule}>
+        <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+          <button type="button" className="button-plain" disabled={sending} onClick={onReschedule}>
+            <CalendarClock aria-hidden className="size-4" />
             Reschedule
           </button>
-          <button
-            type="button"
-            className="link"
-            disabled={sending}
-            onClick={() => setConfirming(true)}
-          >
-            Cancel
-          </button>
-          {now >= Date.parse(start_at) && (
-            <button
-              type="button"
-              className="link"
-              disabled={sending}
-              onClick={() => run('complete')}
-            >
+          {started && (
+            <button type="button" className="button-plain" disabled={sending} onClick={() => run('complete')}>
+              <CheckCircle2 aria-hidden className="size-4 text-ok" />
               Mark completed
             </button>
           )}
+          <button type="button" className="button-plain text-danger" disabled={sending} onClick={() => setConfirming(true)}>
+            <XCircle aria-hidden className="size-4" />
+            Cancel appointment
+          </button>
         </div>
       )}
       {status === 'booked' && confirming && (
-        <div className="mt-2 rounded-md bg-red-50 p-2">
-          <p className="text-red-900">Cancel this appointment?</p>
-          <div className="mt-1 flex gap-4">
-            <button
-              type="button"
-              className="link text-red-800"
-              disabled={sending}
-              onClick={() => run('cancel')}
-            >
+        <div className="rounded-lg border border-danger/40 bg-danger-soft p-4">
+          <p className="font-semibold">Cancel this appointment?</p>
+          <p className="text-sm text-muted">The time becomes free for other patients.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" className="button-danger" disabled={sending} onClick={() => run('cancel')}>
               Yes, cancel it
             </button>
-            <button
-              type="button"
-              className="link"
-              disabled={sending}
-              onClick={() => setConfirming(false)}
-            >
+            <button type="button" className="button-plain" disabled={sending} onClick={() => setConfirming(false)}>
               Keep it
             </button>
           </div>
         </div>
       )}
       {error && (
-        <p role="alert" className="error mt-2">
+        <p role="alert" className="error">
           {error}
         </p>
       )}
-    </li>
+    </div>
   )
 }

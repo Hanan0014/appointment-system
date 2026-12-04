@@ -58,3 +58,36 @@ export function isDate(text: string): boolean {
   const date = new Date(`${text}T00:00:00Z`)
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(text)
 }
+
+const partsFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: CLINIC_TZ,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** Minutes after midnight in Melbourne: "2026-12-06T22:15:00Z" gives 555 (9:15 am). */
+export function clinicMinutes(iso: string): number {
+  const parts = partsFormat.formatToParts(new Date(iso))
+  const value = (type: string) => Number(parts.find((p) => p.type === type)?.value)
+  return value('hour') * 60 + value('minute')
+}
+
+/** 555 becomes "9:15 am". */
+export function formatMinutes(minutes: number): string {
+  const hour = Math.floor(minutes / 60)
+  const minute = String(minutes % 60).padStart(2, '0')
+  return `${hour % 12 || 12}:${minute} ${hour < 12 ? 'am' : 'pm'}`
+}
+
+/** "09:15" becomes 555. */
+export function toMinutes(hhmm: string): number {
+  const [hour, minute] = hhmm.split(':').map(Number)
+  return hour * 60 + minute
+}
+
+/** Whole years between a YYYY-MM-DD birth date and a YYYY-MM-DD day. */
+export function ageOn(born: string, day: string): number {
+  const years = Number(day.slice(0, 4)) - Number(born.slice(0, 4))
+  return day.slice(5) < born.slice(5) ? years - 1 : years
+}

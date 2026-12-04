@@ -18,8 +18,8 @@ export default function PatientPicker({ patient, initialQuery, onPick }: Props) 
   if (patient) {
     return (
       <p className="flex flex-wrap items-center gap-x-3 text-sm">
-        <span className="font-medium text-slate-900">{patient.full_name}</span>
-        <span className="text-slate-600">
+        <span className="font-semibold">{patient.full_name}</span>
+        <span className="text-muted">
           {patient.phone}, born {patient.date_of_birth}
         </span>
         <button type="button" className="link" onClick={() => onPick(null)}>
@@ -57,24 +57,24 @@ export default function PatientPicker({ patient, initialQuery, onPick }: Props) 
       {results && (
         <ul
           aria-label="Matching patients"
-          className="mt-2 max-h-40 divide-y divide-slate-100 overflow-y-auto rounded-md border border-slate-200"
+          className="mt-2 max-h-40 divide-y divide-line overflow-y-auto rounded-md border border-line"
         >
           {results.map((found) => (
             <li key={found.id}>
               <button
                 type="button"
                 onClick={() => onPick(found)}
-                className="w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-slate-100"
+                className="w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-brand-soft"
               >
                 <span className="font-medium">{found.full_name}</span>{' '}
-                <span className="text-slate-600">
+                <span className="text-muted">
                   {found.phone}, born {found.date_of_birth}
                 </span>
               </button>
             </li>
           ))}
           {results.length === 0 && (
-            <li className="px-3 py-2 text-sm text-slate-600">No matching patients.</li>
+            <li className="px-3 py-2 text-sm text-muted">No matching patients.</li>
           )}
         </ul>
       )}

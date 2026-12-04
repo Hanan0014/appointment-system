@@ -1,3 +1,4 @@
+import { Search, Sparkles } from 'lucide-react'
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { api, ApiError } from '../api'
 import { formatClinicDate, formatClinicTime, formatDay, todayInClinic } from '../time'
@@ -38,12 +39,27 @@ export default function AssistantBox({ doctors, onBook }: Props) {
     setSending(false)
   }
 
+  function typed(value: string) {
+    setText(value)
+    setResult(null) // an old answer must not sit under a new request
+    setError('')
+  }
+
   return (
-    <section
-      aria-label="Booking assistant"
-      className="mt-4 rounded-xl border border-slate-200 bg-white p-4"
-    >
-      <form onSubmit={submit} className="flex flex-wrap items-end gap-3">
+    <section aria-label="Booking assistant" className="card overflow-hidden">
+      <div className="flex items-center gap-3 border-b border-line bg-brand-soft/60 px-4 py-3">
+        <span className="grid size-8 place-items-center rounded-lg bg-brand text-white">
+          <Sparkles aria-hidden className="size-4" />
+        </span>
+        <div>
+          <h2 className="font-semibold">Booking assistant</h2>
+          <p className="text-xs text-muted">
+            Type what the caller wants, then check the details before booking.
+          </p>
+        </div>
+      </div>
+      <div className="p-4">
+      <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
         <label className="label min-w-0 flex-1 basis-64">
           Describe the booking
           <input
@@ -52,19 +68,16 @@ export default function AssistantBox({ doctors, onBook }: Props) {
             maxLength={500}
             value={text}
             disabled={sending}
-            onChange={(e) => {
-              setText(e.target.value)
-              setResult(null) // an old answer must not sit under a new request
-              setError('')
-            }}
+            onChange={(e) => typed(e.target.value)}
           />
         </label>
         <button type="submit" className="button" disabled={sending || !text.trim()}>
+          <Search aria-hidden className="size-4" />
           {sending ? 'Looking...' : 'Find times'}
         </button>
       </form>
-      <p className="mt-2 text-xs text-slate-600">
-        Your text goes to an outside AI service. Use invented patient names only.
+      <p className="mt-2 text-xs text-muted">
+        Requests go to an outside AI service. Use invented patient names only.
       </p>
 
       {error && (
@@ -74,7 +87,7 @@ export default function AssistantBox({ doctors, onBook }: Props) {
       )}
       <div aria-live="polite">
         {result && (
-          <div className="mt-3 space-y-3">
+          <div className="mt-4 space-y-3 border-t border-line pt-4">
             <Understood intent={result.intent} doctors={doctors} />
             <p className="text-sm">{result.message}</p>
             {result.slots.length > 0 && (
@@ -114,6 +127,7 @@ export default function AssistantBox({ doctors, onBook }: Props) {
           </div>
         )}
       </div>
+      </div>
     </section>
   )
 }
@@ -136,12 +150,12 @@ function Understood({ intent, doctors }: { intent: Intent; doctors: Doctor[] }) 
 
   return (
     <div>
-      <p className="text-sm font-medium text-slate-900">Understood as (please check):</p>
+      <p className="text-sm font-semibold">Understood as (please check):</p>
       <dl className="mt-1 flex flex-wrap gap-2 text-sm">
         {facts.map(([name, value]) => (
-          <div key={name} className="max-w-full rounded-md bg-teal-50 px-2 py-1 wrap-anywhere">
-            <dt className="inline text-slate-600">{name}: </dt>
-            <dd className="inline font-medium text-teal-900">{value}</dd>
+          <div key={name} className="max-w-full rounded-md bg-brand-soft px-2 py-1 wrap-anywhere">
+            <dt className="inline text-muted">{name}: </dt>
+            <dd className="inline font-semibold text-brand-dark">{value}</dd>
           </div>
         ))}
       </dl>

@@ -1,31 +1,67 @@
 @import 'tailwindcss';
 
+/* Colours follow the NHS design system's published palette: a calm grey page,
+   dark slate text, one blue for actions, green for success and red for errors only. */
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-canvas: #f0f4f5;
+  --color-ink: #212b32;
+  --color-muted: #4c6272;
+  --color-line: #d8dde0;
+  --color-brand: #005eb8;
+  --color-brand-dark: #003087;
+  --color-brand-soft: #e8f1fa;
+  --color-ok: #007f3b;
+  --color-ok-soft: #e6f3ec;
+  --color-danger: #d5281b;
+  --color-danger-soft: #fbeceb;
+  --color-focus: #ffeb3b;
+}
+
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-800 antialiased;
+    @apply bg-canvas font-sans text-ink antialiased;
   }
+  /* A yellow and black focus ring that shows on every background. */
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-teal-700;
+    outline: 3px solid var(--color-focus);
+    outline-offset: 0;
+    box-shadow: 0 0 0 5px var(--color-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      animation: none !important;
+    }
   }
 }
 
 @layer components {
   .field {
-    @apply block w-full rounded-md border border-slate-400 bg-white px-3 py-2 text-base text-slate-900;
+    @apply block w-full rounded-lg border border-muted bg-white px-3 py-2 text-base text-ink placeholder:text-muted/70 disabled:bg-canvas;
   }
   .button {
-    @apply cursor-pointer rounded-md bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 disabled:cursor-default disabled:opacity-60;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2 font-semibold text-white shadow-sm hover:bg-brand-dark disabled:cursor-default disabled:opacity-50 disabled:hover:bg-brand;
   }
   .button-plain {
-    @apply cursor-pointer rounded-md border border-slate-400 bg-white px-3 py-2 font-medium text-slate-800 hover:bg-slate-100;
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-white px-3 py-2 font-medium text-ink shadow-sm hover:border-muted hover:bg-canvas disabled:cursor-default disabled:opacity-50;
+  }
+  .button-danger {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-danger px-3 py-2 font-semibold text-white hover:bg-[#b0201a] disabled:cursor-default disabled:opacity-50;
   }
   .link {
-    @apply cursor-pointer font-medium text-teal-800 underline disabled:cursor-default disabled:opacity-60;
+    @apply inline-flex cursor-pointer items-center gap-1 font-medium text-brand underline underline-offset-2 hover:text-brand-dark disabled:cursor-default disabled:opacity-50;
   }
   .label {
-    @apply block text-sm font-medium text-slate-700;
+    @apply block text-sm font-semibold text-ink;
+  }
+  .card {
+    @apply rounded-xl border border-line bg-white shadow-sm;
   }
   .error {
-    @apply rounded-md bg-red-50 px-3 py-2 text-sm text-red-800;
+    @apply rounded-lg border-l-4 border-danger bg-danger-soft px-3 py-2 text-sm text-ink;
+  }
+  .tag {
+    @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold;
   }
 }

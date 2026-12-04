@@ -42,52 +42,54 @@ export default function PatientForm({ patient, cancelLabel, onSaved, onCancel }:
   }
 
   return (
-    <div className="space-y-2 rounded-md border border-slate-200 bg-white p-3">
-      <label className="label">
-        Full name
-        <input
-          className="field"
-          maxLength={200}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-      </label>
-      <label className="label">
-        Phone
-        <input
-          type="tel"
-          className="field"
-          maxLength={200}
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-        />
-      </label>
-      <label className="label">
-        Date of birth
-        <input
-          type="date"
-          max={todayInClinic()}
-          className="field"
-          value={born}
-          onChange={(e) => setBorn(e.target.value)}
-        />
-      </label>
-      <label className="label">
-        Email (optional)
-        <input
-          type="email"
-          className="field"
-          maxLength={200}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-      </label>
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="label">
+          Full name
+          <input
+            className="field"
+            maxLength={200}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <label className="label">
+          Phone
+          <input
+            type="tel"
+            className="field"
+            maxLength={200}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </label>
+        <label className="label">
+          Date of birth
+          <input
+            type="date"
+            max={todayInClinic()}
+            className="field"
+            value={born}
+            onChange={(e) => setBorn(e.target.value)}
+          />
+        </label>
+        <label className="label">
+          Email (optional)
+          <input
+            type="email"
+            className="field"
+            maxLength={200}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </label>
+      </div>
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
-      <div className="flex items-center gap-4 text-sm">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <button
           type="button"
           className="button"
@@ -96,7 +98,7 @@ export default function PatientForm({ patient, cancelLabel, onSaved, onCancel }:
         >
           {sending ? 'Saving...' : patient ? 'Save changes' : 'Add patient'}
         </button>
-        <button type="button" className="link" disabled={sending} onClick={onCancel}>
+        <button type="button" className="button-plain" disabled={sending} onClick={onCancel}>
           {cancelLabel}
         </button>
       </div>

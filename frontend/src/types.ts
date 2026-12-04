@@ -20,6 +20,8 @@ export type Appointment = {
   end_at: string
   reason: string
   status: 'booked' | 'cancelled' | 'completed'
+  booked_by: string | null
+  changed_by: string | null
 }
 
 export type HoursBlock = { weekday: number; start_time: string; end_time: string }

@@ -1,3 +1,4 @@
+import { CheckCircle2, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { api, ApiError } from '../api'
 import type { HoursBlock } from '../types'
@@ -10,7 +11,9 @@ type Row = HoursBlock & { key: number }
 let nextKey = 0
 const toRow = (block: HoursBlock): Row => ({ ...block, key: nextKey++ })
 
-export default function HoursEditor({ doctorId, onClose }: { doctorId: number; onClose: () => void }) {
+type Props = { doctorId: number; onSaved: (blocks: HoursBlock[]) => void; onClose: () => void }
+
+export default function HoursEditor({ doctorId, onSaved, onClose }: Props) {
   const url = `/doctors/${doctorId}/working-hours`
   // Null until loaded. Saving before then would delete the doctor's real hours.
   const [rows, setRows] = useState<Row[] | null>(null)
@@ -46,6 +49,7 @@ export default function HoursEditor({ doctorId, onClose }: { doctorId: number; o
       const blocks = await api<HoursBlock[]>(url, { method: 'PUT', body })
       setRows(blocks.map(toRow))
       setMessage('Hours saved.')
+      onSaved(blocks)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
     }
@@ -53,15 +57,16 @@ export default function HoursEditor({ doctorId, onClose }: { doctorId: number; o
   }
 
   return (
-    <form onSubmit={save} className="mt-3 space-y-3 border-t border-slate-200 pt-3 text-sm">
-      <p className="text-slate-600">
+    <form onSubmit={save} className="mt-4 space-y-3 rounded-lg bg-canvas p-4 text-sm">
+      <h3 className="font-semibold">Weekly working hours</h3>
+      <p className="text-muted">
         Clinic time, in steps of 15 minutes. Changing hours does not move existing appointments.
       </p>
-      {!rows && !error && <p className="text-slate-600">Loading hours...</p>}
-      {rows?.length === 0 && <p className="text-slate-600">No working hours.</p>}
+      {!rows && !error && <p className="text-muted">Loading hours...</p>}
+      {rows?.length === 0 && <p className="text-muted">No working hours.</p>}
       <ul className="space-y-2">
         {rows?.map((row) => (
-          <li key={row.key} className="flex flex-wrap items-center gap-2">
+          <li key={row.key} className="flex flex-wrap items-center gap-2 rounded-lg bg-white p-2">
             <select
               aria-label="Day"
               className="field w-auto"
@@ -97,9 +102,10 @@ export default function HoursEditor({ doctorId, onClose }: { doctorId: number; o
             />
             <button
               type="button"
-              className="link"
+              className="link ml-auto text-danger"
               onClick={() => edit((current) => current.filter((r) => r.key !== row.key))}
             >
+              <Trash2 aria-hidden className="size-4" />
               Remove
             </button>
           </li>
@@ -110,14 +116,19 @@ export default function HoursEditor({ doctorId, onClose }: { doctorId: number; o
           {error}
         </p>
       )}
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p role="status" className="flex items-center gap-2 font-semibold text-ok">
+          <CheckCircle2 aria-hidden className="size-4" />
+          {message}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" className="button" disabled={!rows || sending}>
           {sending ? 'Saving...' : 'Save hours'}
         </button>
         <button
           type="button"
-          className="link"
+          className="button-plain"
           disabled={!rows}
           onClick={() =>
             edit((current) => [
@@ -126,9 +137,10 @@ export default function HoursEditor({ doctorId, onClose }: { doctorId: number; o
             ])
           }
         >
+          <Plus aria-hidden className="size-4" />
           Add a block
         </button>
-        <button type="button" className="link" onClick={onClose}>
+        <button type="button" className="link ml-auto" onClick={onClose}>
           Close
         </button>
       </div>
