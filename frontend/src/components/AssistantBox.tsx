@@ -4,12 +4,14 @@ import { api, ApiError } from '../api'
 import { formatClinicDate, formatClinicTime, formatDay, todayInClinic } from '../time'
 import type { AssistantResult, Doctor, Intent } from '../types'
 import type { BookingStart } from './BookDialog'
+import VoiceButton from './VoiceButton'
 
 type Props = { doctors: Doctor[]; onBook: (start: BookingStart) => void }
 
 /** Turns a typed request into real free times. Booking still uses the normal form. */
 export default function AssistantBox({ doctors, onBook }: Props) {
   const [enabled, setEnabled] = useState(false)
+  const [voice, setVoice] = useState(false)
   const [text, setText] = useState('')
   const [result, setResult] = useState<AssistantResult | null>(null)
   const [error, setError] = useState('')
@@ -17,8 +19,11 @@ export default function AssistantBox({ doctors, onBook }: Props) {
 
   useEffect(() => {
     const controller = new AbortController()
-    api<{ enabled: boolean }>('/assistant/status', { signal: controller.signal })
-      .then((reply) => setEnabled(reply.enabled))
+    api<{ enabled: boolean; voice: boolean }>('/assistant/status', { signal: controller.signal })
+      .then((reply) => {
+        setEnabled(reply.enabled)
+        setVoice(reply.voice)
+      })
       .catch(() => {}) // the box stays hidden, and manual booking still works
     return () => controller.abort()
   }, [])
@@ -54,7 +59,8 @@ export default function AssistantBox({ doctors, onBook }: Props) {
         <div>
           <h2 className="font-semibold">Booking assistant</h2>
           <p className="text-xs text-muted">
-            Type what the caller wants, then check the details before booking.
+            {voice ? 'Type or say what the caller wants' : 'Type what the caller wants'}, then check
+            the details before booking.
           </p>
         </div>
       </div>
@@ -71,6 +77,16 @@ export default function AssistantBox({ doctors, onBook }: Props) {
             onChange={(e) => typed(e.target.value)}
           />
         </label>
+        {voice && (
+          <VoiceButton
+            disabled={sending}
+            onText={typed}
+            onError={(message) => {
+              setResult(null)
+              setError(message)
+            }}
+          />
+        )}
         <button type="submit" className="button" disabled={sending || !text.trim()}>
           <Search aria-hidden className="size-4" />
           {sending ? 'Looking...' : 'Find times'}

@@ -46,7 +46,13 @@ export function onSignedOut(listener: () => void): () => void {
   return () => signedOutListeners.delete(listener)
 }
 
-type Options = { method?: string; body?: unknown; signal?: AbortSignal }
+type Options = {
+  method?: string
+  body?: unknown
+  /** Files, such as a voice recording. Sent instead of a JSON body. */
+  form?: FormData
+  signal?: AbortSignal
+}
 
 /** Call the backend. Throws ApiError with a message that can be shown to the user. */
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
@@ -60,7 +66,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
     response = await fetch(API_URL + path, {
       method: options.method ?? 'GET',
       headers,
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      body: options.form ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
       signal: options.signal,
     })
   } catch (error) {

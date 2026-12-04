@@ -142,3 +142,16 @@ test('a broken successful reply is an error, never empty data', async () => {
   const error = await failure(api('/doctors'))
   expect(error.message).toBe('Something went wrong (200). Please try again.')
 })
+
+test('sends a file as form data, letting the browser set its type', async () => {
+  setSession({ token: 'abc', name: 'Reception' })
+  reply(200, { text: 'hello' })
+  const form = new FormData()
+  form.append('audio', new Blob(['x'], { type: 'audio/webm' }), 'speech.webm')
+
+  await api('/assistant/transcribe', { method: 'POST', form })
+
+  const init = fetchMock.mock.calls[0][1]
+  expect(init.body).toBe(form)
+  expect(init.headers).toEqual({ Authorization: 'Bearer abc' })
+})
