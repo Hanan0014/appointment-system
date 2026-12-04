@@ -209,11 +209,14 @@ export default function BookDialog({ doctors, initial = {}, appointment, onClose
               />
             </fieldset>
             <label className="label">
-              {step(5, 'Reason')}
-              <input
-                aria-label="Reason"
-                className="field"
+              {step(5, 'Description')}
+              {/* Called "reason" in the API and database. */}
+              <textarea
+                aria-label="Description"
+                className="field resize-y"
+                rows={2}
                 maxLength={200}
+                placeholder="What the visit is for, such as a follow-up"
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />

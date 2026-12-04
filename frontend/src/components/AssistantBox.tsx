@@ -160,7 +160,7 @@ function Understood({ intent, doctors }: { intent: Intent; doctors: Doctor[] }) 
     ['Time of day', part],
     ['Duration', intent.duration_min && `${intent.duration_min} minutes`],
     ['Patient', intent.patient_query],
-    ['Reason', intent.reason],
+    ['Description', intent.reason],
   ].filter(([, value]) => value)
   if (facts.length === 0) return null
 
