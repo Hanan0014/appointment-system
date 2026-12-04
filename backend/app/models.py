@@ -74,5 +74,8 @@ class Appointment(Base):
     end_at: Mapped[datetime]
     reason: Mapped[str]
     status: Mapped[str] = mapped_column(default="booked")
+    # Who booked it and who changed it last. Empty for demo data made by seed.py.
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)

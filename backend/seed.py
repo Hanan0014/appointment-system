@@ -130,11 +130,12 @@ def main(args: list[str] | None = None) -> None:
     if options.reset and settings.app_env == "prod" and not options.yes:
         parser.error("This deletes ALL production data. Add --yes to confirm.")
 
+    if options.reset:
+        # Dropping and recreating also adds columns that were added to the models.
+        Base.metadata.drop_all(engine)
+        print("Deleted all data.")
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
-        if options.reset:
-            delete_all(db)
-            print("Deleted all data.")
         added = seed(db, utc_now())
     print(f"Seeded. Log in with {DEMO_EMAIL} / {DEMO_PASSWORD}" if added else "already seeded")
 

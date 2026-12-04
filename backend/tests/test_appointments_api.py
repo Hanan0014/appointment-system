@@ -70,6 +70,8 @@ def test_book_then_list(api, doctor, patient):
         "end_at": "2026-12-06T22:30:00Z",
         "reason": "Follow-up",
         "status": "booked",
+        "booked_by": "Reception",
+        "changed_by": "Reception",
     }
     assert listed(api) == [response.json()]
 
@@ -228,3 +230,30 @@ def test_inactive_doctor_appointments_are_still_listed(api, doctor, patient):
     api.patch(f"/doctors/{doctor}", json={"active": False})
 
     assert len(listed(api)) == 1
+
+
+def test_appointments_record_who_booked_and_changed_them(api, db, user):
+    from datetime import date, time
+
+    from app.models import Doctor, Patient, User, WorkingHours
+    from app.security import create_token
+
+    doctor = Doctor(name="Dr A", specialty="GP")
+    patient = Patient(full_name="P", phone="1", date_of_birth=date(1990, 1, 1))
+    db.add_all([doctor, patient])
+    db.flush()
+    db.add(WorkingHours(doctor_id=doctor.id, weekday=0, start_time=time(9), end_time=time(12)))
+    colleague = User(email="b@clinic.test", password_hash="x", name="Second Desk")
+    db.add(colleague)
+    db.commit()
+    body = {
+        "doctor_id": doctor.id, "patient_id": patient.id,
+        "start_at": "2026-12-06T22:00:00Z", "duration_min": 30, "reason": "x",
+    }
+
+    booked = api.post("/appointments", json=body).json()
+    assert (booked["booked_by"], booked["changed_by"]) == ("Reception", "Reception")
+
+    api.headers["Authorization"] = f"Bearer {create_token(colleague.id)}"
+    cancelled = api.post(f"/appointments/{booked['id']}/cancel").json()
+    assert (cancelled["booked_by"], cancelled["changed_by"]) == ("Reception", "Second Desk")

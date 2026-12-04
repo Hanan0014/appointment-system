@@ -108,6 +108,7 @@ def book(
     duration_min: int,
     reason: str,
     now: datetime | None = None,
+    user_id: int | None = None,
 ) -> Appointment:
     _lock_people(db, doctor_id, patient_id)
     validate_booking(db, doctor_id, patient_id, start_at, duration_min, now=now)
@@ -117,6 +118,8 @@ def book(
         start_at=start_at,
         end_at=start_at + timedelta(minutes=duration_min),
         reason=reason,
+        created_by=user_id,
+        updated_by=user_id,
     )
     db.add(appointment)
     _commit_booking(db)
@@ -129,6 +132,7 @@ def reschedule(
     start_at: datetime,
     duration_min: int,
     now: datetime | None = None,
+    user_id: int | None = None,
 ) -> Appointment:
     # Doctor and patient never change, so it is safe to read them before locking.
     unlocked = db.get(Appointment, appointment_id)
@@ -147,23 +151,28 @@ def reschedule(
     )
     appointment.start_at = start_at
     appointment.end_at = start_at + timedelta(minutes=duration_min)
+    appointment.updated_by = user_id
     _commit_booking(db)
     return appointment
 
 
-def cancel(db: Session, appointment_id: int) -> Appointment:
+def cancel(db: Session, appointment_id: int, user_id: int | None = None) -> Appointment:
     appointment = _get_booked(db, appointment_id)
     appointment.status = "cancelled"
+    appointment.updated_by = user_id
     db.commit()
     return appointment
 
 
-def complete(db: Session, appointment_id: int, now: datetime | None = None) -> Appointment:
+def complete(
+    db: Session, appointment_id: int, now: datetime | None = None, user_id: int | None = None
+) -> Appointment:
     now = now or utc_now()
     appointment = _get_booked(db, appointment_id)
     if now < appointment.start_at:
         raise BookingError("An appointment cannot be completed before it starts.")
     appointment.status = "completed"
+    appointment.updated_by = user_id
     db.commit()
     return appointment
 

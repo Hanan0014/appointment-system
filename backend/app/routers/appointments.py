@@ -2,14 +2,18 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import Select, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.clock import day_bounds_utc, get_now
 from app.db import get_db
-from app.models import Appointment, Doctor, Patient
+from app.models import Appointment, Doctor, Patient, User
 from app.schemas import AppointmentCreate, AppointmentMove, AppointmentOut, ClinicDate, Id
 from app.security import get_current_user
 from app.services import booking
+
+# The same users table is joined twice, so each join needs its own name.
+BookedBy = aliased(User)
+ChangedBy = aliased(User)
 
 router = APIRouter(
     prefix="/appointments", tags=["appointments"], dependencies=[Depends(get_current_user)]
@@ -29,9 +33,13 @@ def _with_names() -> Select:
             Appointment.end_at,
             Appointment.reason,
             Appointment.status,
+            BookedBy.name.label("booked_by"),
+            ChangedBy.name.label("changed_by"),
         )
         .join(Doctor, Doctor.id == Appointment.doctor_id)
         .join(Patient, Patient.id == Appointment.patient_id)
+        .outerjoin(BookedBy, BookedBy.id == Appointment.created_by)
+        .outerjoin(ChangedBy, ChangedBy.id == Appointment.updated_by)
     )
 
 
@@ -57,8 +65,10 @@ def book_appointment(
     body: AppointmentCreate,
     db: Session = Depends(get_db),
     now: datetime = Depends(get_now),
+    user: User = Depends(get_current_user),
 ) -> AppointmentOut:
-    return _to_out(db, booking.book(db, **body.model_dump(), now=now))
+    appointment = booking.book(db, **body.model_dump(), now=now, user_id=user.id)
+    return _to_out(db, appointment)
 
 
 @router.patch("/{appointment_id}")
@@ -67,17 +77,26 @@ def reschedule_appointment(
     body: AppointmentMove,
     db: Session = Depends(get_db),
     now: datetime = Depends(get_now),
+    user: User = Depends(get_current_user),
 ) -> AppointmentOut:
-    return _to_out(db, booking.reschedule(db, appointment_id, **body.model_dump(), now=now))
+    appointment = booking.reschedule(
+        db, appointment_id, **body.model_dump(), now=now, user_id=user.id
+    )
+    return _to_out(db, appointment)
 
 
 @router.post("/{appointment_id}/cancel")
-def cancel_appointment(appointment_id: Id, db: Session = Depends(get_db)) -> AppointmentOut:
-    return _to_out(db, booking.cancel(db, appointment_id))
+def cancel_appointment(
+    appointment_id: Id, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+) -> AppointmentOut:
+    return _to_out(db, booking.cancel(db, appointment_id, user_id=user.id))
 
 
 @router.post("/{appointment_id}/complete")
 def complete_appointment(
-    appointment_id: Id, db: Session = Depends(get_db), now: datetime = Depends(get_now)
+    appointment_id: Id,
+    db: Session = Depends(get_db),
+    now: datetime = Depends(get_now),
+    user: User = Depends(get_current_user),
 ) -> AppointmentOut:
-    return _to_out(db, booking.complete(db, appointment_id, now=now))
+    return _to_out(db, booking.complete(db, appointment_id, now=now, user_id=user.id))

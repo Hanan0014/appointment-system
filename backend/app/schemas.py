@@ -197,3 +197,5 @@ class AppointmentOut(BaseModel):
     end_at: UtcOutput
     reason: str
     status: str
+    booked_by: str | None
+    changed_by: str | None
