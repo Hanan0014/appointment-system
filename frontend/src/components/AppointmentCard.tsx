@@ -1,5 +1,6 @@
-import { CalendarClock, CheckCircle2, Clock, FileText, UserRound, XCircle } from 'lucide-react'
+import { CalendarClock, CheckCircle2, Clock, FileText, MessageSquare, UserRound, XCircle } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { api, ApiError } from '../api'
 import { formatClinicDate, formatClinicTime } from '../time'
 import type { Appointment } from '../types'
@@ -26,7 +27,8 @@ export default function AppointmentCard({ appointment, now, onReschedule, onChan
     try {
       await api(`/appointments/${id}/${action}`, { method: 'POST' })
       const done = action === 'cancel' ? 'Cancelled' : 'Completed'
-      onChanged(`${done}: ${appointment.patient_name} with ${appointment.doctor_name}.`)
+      const note = action === 'cancel' ? ' Messages recorded for the patient and doctor.' : ''
+      onChanged(`${done}: ${appointment.patient_name} with ${appointment.doctor_name}.${note}`)
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
       onChanged() // someone else may have changed it, so show the latest
@@ -56,6 +58,10 @@ export default function AppointmentCard({ appointment, now, onReschedule, onChan
           </li>
         ))}
       </ul>
+      <Link to={`/messages?appointment=${id}`} className="link text-sm">
+        <MessageSquare aria-hidden className="size-4" />
+        Messages about this appointment
+      </Link>
       {(appointment.booked_by || appointment.changed_by) && (
         <p className="text-sm text-muted">
           {appointment.booked_by && `Booked by ${appointment.booked_by}. `}

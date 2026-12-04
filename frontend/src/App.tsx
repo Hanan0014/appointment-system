@@ -5,6 +5,7 @@ import DayView from './pages/DayView'
 import Doctors from './pages/Doctors'
 import DoctorSchedule from './pages/DoctorSchedule'
 import Login from './pages/Login'
+import Messages from './pages/Messages'
 import Patients from './pages/Patients'
 
 export default function App() {
@@ -22,6 +23,7 @@ export default function App() {
         <Route path="doctors" element={<Doctors />} />
         <Route path="doctors/:doctorId" element={<DoctorSchedule />} />
         <Route path="patients" element={<Patients />} />
+        <Route path="messages" element={<Messages />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

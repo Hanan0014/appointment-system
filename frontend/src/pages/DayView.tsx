@@ -55,7 +55,10 @@ export default function DayView() {
   function saved(appointment: Appointment, moved: boolean) {
     setSaves((n) => n + 1)
     const when = `${formatClinicDate(appointment.start_at)} at ${formatClinicTime(appointment.start_at)}`
-    toast(`${moved ? 'Moved' : 'Booked'}: ${appointment.patient_name} with ${appointment.doctor_name}, ${when}.`)
+    toast(
+      `${moved ? 'Moved' : 'Booked'}: ${appointment.patient_name} with ${appointment.doctor_name}, ${when}.` +
+        ' Messages recorded for the patient and doctor.',
+    )
     // Go to the saved day, and drop a filter that would hide it.
     const hidden = doctorId !== 0 && doctorId !== appointment.doctor_id
     show(todayInClinic(new Date(appointment.start_at)), hidden ? 0 : doctorId)

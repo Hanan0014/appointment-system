@@ -1,6 +1,13 @@
 // Shapes of the API responses. Times are ISO UTC strings ending in Z.
 
-export type Doctor = { id: number; name: string; specialty: string; active: boolean }
+export type Doctor = {
+  id: number
+  name: string
+  specialty: string
+  active: boolean
+  email: string | null
+  phone: string | null
+}
 
 export type Patient = {
   id: number
@@ -44,4 +51,19 @@ export type AssistantResult = {
   missing: string[]
   slots: AssistantSlot[]
   message: string
+}
+
+export type Message = {
+  id: number
+  created_at: string
+  event: 'booked' | 'rescheduled' | 'cancelled' | 'welcome'
+  recipient_type: 'patient' | 'doctor'
+  recipient_name: string
+  channel: 'sms' | 'email' | null
+  address: string | null
+  body: string
+  /** "demo" is recorded but not sent. "no_contact" means the doctor has no email or phone. */
+  status: 'demo' | 'no_contact' | 'sent'
+  appointment_id: number | null
+  sent_by: string | null
 }

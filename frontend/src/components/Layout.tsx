@@ -1,4 +1,4 @@
-import { CalendarDays, HeartPulse, LogOut, Stethoscope, Users } from 'lucide-react'
+import { CalendarDays, HeartPulse, LogOut, MessageSquare, Stethoscope, Users } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router'
 import { useAuth } from '../auth'
 import Avatar from './Avatar'
@@ -8,6 +8,7 @@ const links = [
   { to: '/', label: 'Appointments', icon: CalendarDays },
   { to: '/doctors', label: 'Doctors', icon: Stethoscope },
   { to: '/patients', label: 'Patients', icon: Users },
+  { to: '/messages', label: 'Messages', icon: MessageSquare },
 ]
 
 export default function Layout() {

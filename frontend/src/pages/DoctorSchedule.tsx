@@ -109,7 +109,10 @@ export default function DoctorSchedule() {
 
   function saved(appointment: Appointment, moved: boolean) {
     const when = `${formatClinicDate(appointment.start_at)} at ${formatClinicTime(appointment.start_at)}`
-    toast(`${moved ? 'Moved' : 'Booked'}: ${appointment.patient_name} with ${appointment.doctor_name}, ${when}.`)
+    toast(
+      `${moved ? 'Moved' : 'Booked'}: ${appointment.patient_name} with ${appointment.doctor_name}, ${when}.` +
+        ' Messages recorded for the patient and doctor.',
+    )
     setParams({ week: mondayOf(todayInClinic(new Date(appointment.start_at))) }) // show its week
     refresh()
   }

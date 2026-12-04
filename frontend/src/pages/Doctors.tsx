@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, Pencil, Plus, Stethoscope } from 'lucide-react'
+import { AlertTriangle, CalendarDays, Clock, Mail, Pencil, Phone, Plus, Stethoscope } from 'lucide-react'
 import { useEffect, useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { api, ApiError } from '../api'
@@ -63,7 +63,7 @@ export default function Doctors() {
           <DoctorForm
             onCancel={close}
             onSaved={(doctor) => {
-              toast(`Added ${doctor.name}. Now add their working hours.`)
+              toast(`Added ${doctor.name}. Welcome message recorded. Now add their working hours.`)
               navigate(`/doctors/${doctor.id}#hours-title`) // without hours nobody can book them
             }}
           />
@@ -114,7 +114,27 @@ export default function Doctors() {
                       </p>
                     </div>
                   </div>
-                  <div className="mt-4 flex gap-2 text-sm text-muted">
+                  <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted">
+                    {doctor.email && (
+                      <span className="flex items-center gap-1.5">
+                        <Mail aria-hidden className="size-4" />
+                        {doctor.email}
+                      </span>
+                    )}
+                    {doctor.phone && (
+                      <span className="flex items-center gap-1.5">
+                        <Phone aria-hidden className="size-4" />
+                        {doctor.phone}
+                      </span>
+                    )}
+                    {!doctor.email && !doctor.phone && (
+                      <span className="flex items-center gap-1.5 font-semibold text-danger">
+                        <AlertTriangle aria-hidden className="size-4" />
+                        No contact details, so messages cannot reach this doctor
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 flex gap-2 text-sm text-muted">
                     <Clock aria-hidden className="mt-0.5 size-4 shrink-0" />
                     <div>
                       {week === null && <p>Hours could not be loaded.</p>}
@@ -157,6 +177,8 @@ function DoctorForm({ doctor, onSaved, onCancel }: FormProps) {
   const [name, setName] = useState(doctor?.name ?? '')
   const [specialty, setSpecialty] = useState(doctor?.specialty ?? '')
   const [active, setActive] = useState(doctor?.active ?? true)
+  const [email, setEmail] = useState(doctor?.email ?? '')
+  const [phone, setPhone] = useState(doctor?.phone ?? '')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
 
@@ -164,14 +186,16 @@ function DoctorForm({ doctor, onSaved, onCancel }: FormProps) {
     event.preventDefault()
     setSending(true)
     setError('')
+    // Blank means no contact detail, so messages fall back or are not sent.
+    const contact = { email: email.trim() || null, phone: phone.trim() || null }
     try {
       onSaved(
         doctor
           ? await api<Doctor>(`/doctors/${doctor.id}`, {
               method: 'PATCH',
-              body: { name, specialty, active },
+              body: { name, specialty, active, ...contact },
             })
-          : await api<Doctor>('/doctors', { method: 'POST', body: { name, specialty } }),
+          : await api<Doctor>('/doctors', { method: 'POST', body: { name, specialty, ...contact } }),
       )
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
@@ -201,6 +225,29 @@ function DoctorForm({ doctor, onSaved, onCancel }: FormProps) {
           onChange={(e) => setSpecialty(e.target.value)}
         />
       </label>
+      <label className="label">
+        Email (optional)
+        <input
+          type="email"
+          className="field"
+          maxLength={200}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+      </label>
+      <label className="label">
+        Phone (optional)
+        <input
+          type="tel"
+          className="field"
+          maxLength={200}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+        />
+      </label>
+      <p className="text-sm text-muted">
+        Messages about appointments go to the email, or to the phone by SMS if there is no email.
+      </p>
       {doctor && (
         <label className="flex items-center gap-2 font-medium">
           <input

@@ -22,7 +22,7 @@ export default function Patients() {
   }
 
   function saved(name: string, added: boolean) {
-    toast(`${added ? 'Added' : 'Saved'} ${name}.`)
+    toast(`${added ? `Added ${name}. Welcome message recorded.` : `Saved ${name}.`}`)
     close()
     setReload((n) => n + 1)
   }
