@@ -43,7 +43,7 @@ export default function PatientForm({ patient, cancelLabel, onSaved, onCancel }:
 
   return (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <label className="label">
           Full name
           <input

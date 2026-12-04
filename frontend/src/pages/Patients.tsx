@@ -1,5 +1,5 @@
-import { Cake, Mail, Pencil, Phone, Search, UserPlus } from 'lucide-react'
-import { useState } from 'react'
+import { Pencil, Search, UserPlus } from 'lucide-react'
+import { Fragment, useState } from 'react'
 import Avatar from '../components/Avatar'
 import PageHeader from '../components/PageHeader'
 import PatientForm from '../components/PatientForm'
@@ -28,10 +28,10 @@ export default function Patients() {
   }
 
   return (
-    <div className="max-w-4xl space-y-5">
+    <div className="space-y-5">
       <PageHeader
         title="Patients"
-        description="Find a patient by name or phone number."
+        description="Find a patient by name or phone number, or add a new one."
         action={
           <button type="button" className="button" onClick={() => setOpen('new')}>
             <UserPlus aria-hidden className="size-5" />
@@ -71,53 +71,72 @@ export default function Patients() {
       {!results && !error && <p className="text-muted">Loading patients...</p>}
       {results?.length === 0 && <p className="card p-6 text-center text-muted">No matching patients.</p>}
 
-      <ul className="card divide-y divide-line empty:hidden">
-        {results?.map((patient) => (
-          <li key={patient.id} className="p-4">
-            {open === patient.id ? (
-              <PatientForm
-                patient={patient}
-                cancelLabel="Close"
-                onSaved={(p) => saved(p.full_name, false)}
-                onCancel={close}
-              />
-            ) : (
-              <div className="flex items-center gap-4">
-                <Avatar name={patient.full_name} />
-                <div className="min-w-0 flex-1 text-sm wrap-anywhere">
-                  <p className="text-base font-semibold">{patient.full_name}</p>
-                  <p className="mt-1 flex flex-wrap gap-x-5 gap-y-1 text-muted">
-                    <span className="flex items-center gap-1.5">
-                      <Phone aria-hidden className="size-3.5" />
-                      {patient.phone}
-                    </span>
-                    <span className="flex items-center gap-1.5">
-                      <Cake aria-hidden className="size-3.5" />
-                      Born {formatDay(patient.date_of_birth).replace(/^\w+, /, '')} (age{' '}
-                      {ageOn(patient.date_of_birth, today)})
-                    </span>
-                    {patient.email && (
-                      <span className="flex items-center gap-1.5">
-                        <Mail aria-hidden className="size-3.5" />
-                        {patient.email}
+      {results && results.length > 0 && (
+        <div className="card relative overflow-x-auto">
+          {/* relative above keeps the hidden screen-reader text inside this box on phones */}
+          <table className="w-full min-w-[44rem] text-left text-sm">
+            <caption className="sr-only">Patients, sorted by name</caption>
+            <thead className="border-b border-line bg-canvas text-xs uppercase tracking-wide text-muted">
+              <tr>
+                <th scope="col" className="px-4 py-3 font-semibold">Name</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Date of birth</th>
+                <th scope="col" className="px-4 py-3 text-right font-semibold">Age</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Phone</th>
+                <th scope="col" className="px-4 py-3 font-semibold">Email</th>
+                <th scope="col" className="px-4 py-3">
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {results.map((patient) => (
+                <Fragment key={patient.id}>
+                  <tr className="hover:bg-canvas/60">
+                    <th scope="row" className="px-4 py-3 font-semibold">
+                      <span className="flex items-center gap-3">
+                        <Avatar name={patient.full_name} size="sm" />
+                        <span className="wrap-anywhere">{patient.full_name}</span>
                       </span>
-                    )}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  className="button-plain"
-                  aria-label={`Edit ${patient.full_name}`}
-                  onClick={() => setOpen(patient.id)}
-                >
-                  <Pencil aria-hidden className="size-4" />
-                  <span className="hidden sm:inline">Edit</span>
-                </button>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
+                    </th>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {formatDay(patient.date_of_birth).replace(/^\w+, /, '')}
+                    </td>
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {ageOn(patient.date_of_birth, today)}
+                    </td>
+                    <td className="px-4 py-3 whitespace-nowrap">{patient.phone}</td>
+                    <td className="px-4 py-3 text-muted wrap-anywhere">{patient.email ?? 'None'}</td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        className="button-plain px-3 py-1.5"
+                        aria-label={`Edit ${patient.full_name}`}
+                        onClick={() => setOpen(patient.id)}
+                      >
+                        <Pencil aria-hidden className="size-4" />
+                        Edit
+                      </button>
+                    </td>
+                  </tr>
+                  {open === patient.id && (
+                    <tr className="bg-canvas">
+                      <td colSpan={6} className="px-4 py-4">
+                        <h2 className="mb-3 font-semibold">Edit {patient.full_name}</h2>
+                        <PatientForm
+                          patient={patient}
+                          cancelLabel="Close"
+                          onSaved={(p) => saved(p.full_name, false)}
+                          onCancel={close}
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {results?.length === MOST_RESULTS && (
         <p className="text-sm text-muted">Showing the first {MOST_RESULTS}. Search to narrow the list.</p>
       )}
