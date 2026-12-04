@@ -4,7 +4,7 @@ A web app for receptionists at a hospital or specialist clinic to manage doctor 
 
 Built as a pre-screening assessment for an AI Engineering Intern role.
 
-> **Status:** in progress. The app's features are built, including all pages and the AI assistant. Deployment, setup steps, screenshots and a demo link are still to come.
+> **Status:** complete, and runs on your own computer with one command. It is not deployed online.
 
 ## Contents
 
@@ -114,11 +114,11 @@ flowchart LR
 |---|---|---|
 | Backend | Python 3.12, FastAPI, SQLAlchemy 2, Pydantic v2 | Clear validation and a good fit for the AI feature |
 | Frontend | React, TypeScript, Vite, Tailwind | Typed UI code and quick local development |
-| Database | SQLite locally, Postgres (Neon) in production | No local database install |
+| Database | SQLite locally, Postgres for a shared server | No database install to run it |
 | AI | Groq `gpt-oss-120b` by default, Gemini optional | Chosen by the [comparison below](#comparing-the-ai-models); the provider is a setting |
 | Tests | pytest and vitest | Backend rules and frontend time formatting |
 
-Planned hosting is Render for the API and Vercel for the frontend.
+The backend also runs on Postgres, set with `DATABASE_URL`. The booking race protection was tested there.
 
 ## Data model
 
@@ -325,7 +325,49 @@ frontend/
 
 ## Running locally
 
-Run steps will be added with the first working version. Local use will need Python 3.12 and Node.js, with no database install.
+You need Git, Python 3.12 or newer and Node.js 20.19 or newer, on macOS or Linux. On Windows, use WSL. No database install is needed.
+
+```bash
+git clone https://github.com/Hanan0014/appointment-system.git
+cd appointment-system
+./run.sh
+```
+
+Then open http://localhost:5173 and sign in with `reception@clinic.test` / `demo1234`. All data is synthetic.
+
+`run.sh` checks your Python and Node versions, installs the packages, creates `backend/.env` from the example, adds demo data, and starts the backend and the frontend. The first run takes a few minutes. Press Ctrl+C to stop both. Running it again skips what is already done.
+
+- **AI assistant and voice input:** optional. Add a free Groq key as `GROQ_API_KEY` in `backend/.env`, then run the script again. Without a key, the assistant is hidden and everything else works.
+- **Other ports:** `BACKEND_PORT=8001 FRONTEND_PORT=5174 ./run.sh`
+- **Fresh demo data:** `cd backend && .venv/bin/python seed.py --reset` deletes everything and starts again.
+- **API documentation:** http://localhost:8000/docs while it runs.
+
+<details>
+<summary>Running it without the script</summary>
+
+Backend, in one terminal:
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env
+.venv/bin/python seed.py
+.venv/bin/uvicorn app.main:app --reload
+```
+
+Frontend, in another:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+On Windows without WSL, use `.venv\Scripts\` in place of `.venv/bin/`.
+</details>
+
+Settings, all optional when running locally:
 
 | Variable | Used by | Purpose |
 |---|---|---|
@@ -333,13 +375,20 @@ Run steps will be added with the first working version. Local use will need Pyth
 | `JWT_SECRET` | Backend | Signs login tokens |
 | `APP_ENV` | Backend | `dev` or `prod` |
 | `FRONTEND_ORIGIN` | Backend | Allowed frontend address |
-| `LLM_PROVIDER` | Backend | `groq` or `gemini` |
 | `LLM_MODEL` | Backend | Model name, optional |
-| `GROQ_API_KEY` | Backend | Enables the assistant with Groq, optional |
-| `GEMINI_API_KEY` | Backend | Enables the assistant with Gemini, optional |
+| `GROQ_API_KEY` | Backend | Enables the assistant and voice input, optional |
 | `VITE_API_URL` | Frontend | Backend address |
 
 ## Testing
+
+```bash
+cd backend && .venv/bin/pytest            # 411 tests
+cd frontend && npm test                   # 34 unit tests
+cd frontend && npm run test:e2e           # 163 browser tests, needs Google Chrome
+```
+
+The browser tests start their own backend and frontend on other ports, with their own database, so they never touch your data.
+
 
 - **Booking rules:** boundaries, overlaps, split shifts, past times and every status change.
 - **Time:** Melbourne summer, winter and daylight saving changes.
@@ -379,7 +428,7 @@ Limits:
 - Waiting for a rate limit was not counted as a failure. Groq's free tier allowed 200,000 tokens a day for this model, about 140 requests at the roughly 1,400 tokens each one uses. After that the assistant says it is unavailable and booking continues by hand.
 - 60 of 60 is therefore likely to be optimistic for real requests. New requests written by someone who has not seen the prompt would be a fairer test.
 
-To repeat it with your own keys, from `backend/`:
+To repeat it, add `GROQ_API_KEY` and `GEMINI_API_KEY` to `backend/.env`, then from `backend/`:
 
 ```bash
 python -m evals.run_evals --split test --runs 3 --pause 4 groq:openai/gpt-oss-120b gemini:gemini-3.5-flash-lite
