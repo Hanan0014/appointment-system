@@ -24,7 +24,7 @@ htmlcov/
 *.sqlite3
 
 # Node / Vite
-node_modules/
+node_modules
 dist/
 *.local
 *.tsbuildinfo
