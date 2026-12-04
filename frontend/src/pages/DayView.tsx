@@ -2,27 +2,16 @@ import { CalendarCheck2, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, 
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api, ApiError } from '../api'
-import AppointmentCard from '../components/AppointmentCard'
+import AppointmentDialogs, { type Dialog } from '../components/AppointmentDialogs'
 import AssistantBox from '../components/AssistantBox'
-import BookDialog, { type BookingStart } from '../components/BookDialog'
-import DaySchedule from '../components/DaySchedule'
-import Modal from '../components/Modal'
+import type { BookingStart } from '../components/BookDialog'
+import AppointmentList from '../components/AppointmentList'
 import PageHeader from '../components/PageHeader'
 import { useToast } from '../components/Toast'
-import { addDays, clinicMinutes, formatClinicDate, formatClinicTime, formatDay, isDate, todayInClinic } from '../time'
-import type { Appointment, Doctor, HoursBlock } from '../types'
+import { addDays, formatClinicDate, formatClinicTime, formatDay, isDate, todayInClinic } from '../time'
+import type { Appointment, Doctor } from '../types'
 
-type Day = {
-  date: string
-  doctors: Doctor[]
-  appointments: Appointment[]
-  hours: Record<number, HoursBlock[]>
-  now: number
-}
-type Dialog =
-  | { kind: 'book'; start: BookingStart }
-  | { kind: 'move'; appointment: Appointment }
-  | { kind: 'details'; id: number }
+type Day = { date: string; doctors: Doctor[]; appointments: Appointment[]; now: number }
 
 export default function DayView() {
   // The date lives in the URL, so reload and the back button work.
@@ -41,19 +30,12 @@ export default function DayView() {
   useEffect(() => {
     const controller = new AbortController()
     const { signal } = controller
-    const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7 // Monday is 0
     async function load() {
       const [doctors, appointments] = await Promise.all([
         api<Doctor[]>('/doctors', { signal }),
         api<Appointment[]>(`/appointments?date=${date}`, { signal }),
       ])
-      const weeks = await Promise.all(
-        doctors.map((d) => api<HoursBlock[]>(`/doctors/${d.id}/working-hours`, { signal })),
-      )
-      const hours = Object.fromEntries(
-        doctors.map((d, n) => [d.id, weeks[n].filter((b) => b.weekday === weekday)]),
-      )
-      setDay({ date, doctors, appointments, hours, now: Date.now() })
+      setDay({ date, doctors, appointments, now: Date.now() })
       setError('')
     }
     load().catch((e) => e instanceof ApiError && setError(e.message))
@@ -68,17 +50,9 @@ export default function DayView() {
   const current = day?.date === date ? day : null // never show one day under another's title
   const today = todayInClinic()
   const bookingDate = date < today ? today : date
-  const columns = current?.doctors.filter(
-    (doctor) =>
-      (!doctorId || doctor.id === doctorId) &&
-      (doctor.active || current.appointments.some((a) => a.doctor_id === doctor.id)),
-  )
-  const shown = current?.appointments.filter((a) => columns?.some((d) => d.id === a.doctor_id)) ?? []
+  const shown = current?.appointments.filter((a) => !doctorId || a.doctor_id === doctorId) ?? []
   const count = (status: Appointment['status']) => shown.filter((a) => a.status === status).length
-  const opened = dialog?.kind === 'details' ? current?.appointments.find((a) => a.id === dialog.id) : undefined
-
   function saved(appointment: Appointment, moved: boolean) {
-    setDialog(null)
     setSaves((n) => n + 1)
     const when = `${formatClinicDate(appointment.start_at)} at ${formatClinicTime(appointment.start_at)}`
     toast(`${moved ? 'Moved' : 'Booked'}: ${appointment.patient_name} with ${appointment.doctor_name}, ${when}.`)
@@ -99,7 +73,7 @@ export default function DayView() {
       <PageHeader
         eyebrow={date === today ? 'Today' : 'Appointments'}
         title={formatDay(date)}
-        description="All times are Melbourne time. Click a free time to book it."
+        description="All times are Melbourne time. Open an appointment to change it."
         action={
           <button
             type="button"
@@ -190,49 +164,32 @@ export default function DayView() {
         </p>
       )}
       {!current && !error && <p className="text-muted">Loading appointments...</p>}
-      {columns?.length === 0 && (
+      {current && shown.length === 0 && (
         <div className="card flex flex-col items-center gap-2 p-10 text-center text-muted">
           <ClipboardList aria-hidden className="size-8" />
-          No doctors to show.
+          No appointments on this day.
         </div>
       )}
-      {current && columns && columns.length > 0 && (
-        <DaySchedule
-          doctors={columns}
+      {current && shown.length > 0 && (
+        <AppointmentList
           appointments={shown}
-          hours={current.hours}
-          nowMinutes={date === today ? clinicMinutes(new Date(current.now).toISOString()) : null}
-          isPast={date < today}
+          doctors={current.doctors}
           onOpen={(appointment) => setDialog({ kind: 'details', id: appointment.id })}
-          onBook={(id, minutes, duration) =>
-            setDialog({ kind: 'book', start: { doctorId: id, date, minutes, duration } })
-          }
         />
       )}
 
-      {opened && current && (
-        <Modal title="Appointment details" icon={<CalendarCheck2 className="size-5" />} onClose={() => setDialog(null)}>
-          <AppointmentCard
-            appointment={opened}
-            now={current.now}
-            onReschedule={() => setDialog({ kind: 'move', appointment: opened })}
-            onChanged={(message) => {
-              refresh()
-              if (message) {
-                setDialog(null)
-                toast(message)
-              }
-            }}
-          />
-        </Modal>
-      )}
-      {(dialog?.kind === 'book' || dialog?.kind === 'move') && day && (
-        <BookDialog
+      {day && (
+        <AppointmentDialogs
+          dialog={dialog}
+          setDialog={setDialog}
           doctors={day.doctors}
-          initial={dialog.kind === 'move' ? startFrom(dialog.appointment) : dialog.start}
-          appointment={dialog.kind === 'move' ? dialog.appointment : undefined}
-          onClose={() => setDialog(null)}
-          onSaved={(appointment) => saved(appointment, dialog.kind === 'move')}
+          appointments={current?.appointments ?? []}
+          now={current?.now ?? 0}
+          onChanged={(message) => {
+            refresh()
+            if (message) toast(message)
+          }}
+          onSaved={saved}
         />
       )}
     </div>
@@ -242,13 +199,4 @@ export default function DayView() {
 /** Drop undefined values, so they do not replace the defaults. */
 function known(start: BookingStart): BookingStart {
   return Object.fromEntries(Object.entries(start).filter(([, value]) => value !== undefined))
-}
-
-function startFrom(appointment: Appointment) {
-  const start = new Date(appointment.start_at)
-  return {
-    date: todayInClinic(start),
-    duration: (Date.parse(appointment.end_at) - start.getTime()) / 60_000,
-    startAt: appointment.start_at,
-  }
 }
