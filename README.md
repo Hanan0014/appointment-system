@@ -15,6 +15,7 @@ Built as a pre-screening assessment for an AI Engineering Intern role.
 - [Architecture](#architecture)
 - [Data model](#data-model)
 - [Booking rules](#booking-rules)
+- [Messages to patients and doctors](#messages-to-patients-and-doctors)
 - [Time handling](#time-handling)
 - [Preventing double-booking](#preventing-double-booking)
 - [AI booking assistant](#ai-booking-assistant)
@@ -70,7 +71,8 @@ This version is not expected to reduce no-shows or bring in new patients on its 
 | Day view | The day's appointments as cards in time order, with a doctor filter and counts by status |
 | Booking | Choose a doctor, date, duration, free time, patient and description, or click a free time on a doctor's schedule |
 | Appointments | Open one to see who booked it, then reschedule, cancel or mark as completed |
-| Doctors | Add and edit doctors. Each doctor's schedule page shows their week as a time grid, with working hours set per day, including breaks |
+| Messages | Automatic messages to the patient and doctor when an appointment is booked, rescheduled or cancelled, and a welcome for each new patient and doctor, all listed on a Messages page |
+| Doctors | Add and edit doctors, with an optional email and phone for messages. Each doctor's schedule page shows their week as a time grid, with working hours set per day, including breaks |
 | Patients | A full-width table with date of birth, age, phone and email. Search by name or phone, add and edit. New patients are added here, not in the booking form |
 | AI assistant | Type or say a request in plain English, check it, and choose from real free times |
 
@@ -186,6 +188,24 @@ existing.start < new.end AND existing.end > new.start
 
 Intervals are half-open, `[start, end)`, so a 09:00 to 09:30 appointment and a 09:30 to 10:00 appointment do not clash.
 
+## Messages to patients and doctors
+
+Patients and doctors ask reception to book, move or cancel an appointment. When the receptionist saves the change, messages are written automatically:
+
+| Event | Patient | Doctor |
+|---|---|---|
+| Booked | Date, time, doctor and length, with a request to arrive 10 minutes early | Patient, time, length and description |
+| Rescheduled | The old and new times | The old and new times |
+| Cancelled | The cancelled time, and to call reception to rebook | The cancelled time |
+| New patient or doctor | A welcome with what to expect and how to make changes | A welcome explaining that reception sets working hours |
+
+- Patients get an SMS to their phone. Doctors get an email, or an SMS if they have no email.
+- A doctor with no email or phone is flagged on the Doctors page, and their message is marked as not sent instead of being lost.
+- Completing an appointment sends nothing.
+- Messages are saved after the change itself. If saving a message fails, the change still stands and the error is logged.
+
+**Demo mode:** messages are recorded and shown on the Messages page, but not sent, because every phone number and email here is invented. Connecting a real SMS or email service, such as Twilio or an email provider, would add one sending step to `backend/app/services/messages.py`.
+
 ## Time handling
 
 - The clinic timezone is `Australia/Melbourne`.
@@ -261,6 +281,7 @@ All routes except login and health need a bearer token.
 | `GET /assistant/status` | Whether the assistant is enabled |
 | `POST /assistant/parse` | Turn text into an intent and free slots |
 | `POST /assistant/transcribe` | Turn a short recording into text |
+| `GET /messages` | Recent messages, filtered by recipient or appointment |
 
 Main errors: `401` not signed in, `404` not found, `409` booking rule broken, `422` invalid input, `503` assistant disabled. FastAPI will also serve interactive API docs at `/docs`.
 
@@ -327,9 +348,9 @@ Run steps will be added with the first working version. Local use will need Pyth
 - **AI:** fake provider tests, plus the [model comparison](#comparing-the-ai-models).
 - **Frontend:** clinic time shown correctly from another timezone.
 - **Limits and security:** login lock, assistant limits, security headers and who changed what.
-- **Browser:** 149 Playwright tests in Chrome cover every page, the validation and error messages, broken connections, the limits and voice input with a fake microphone. They use a separate database, a fixed clock and a fake AI. A recorder fails the run if any enabled button, link or field that appeared was never used (99 of 99 used).
+- **Browser:** 163 Playwright tests in Chrome cover every page, the validation and error messages, broken connections, the limits and voice input with a fake microphone. They use a separate database, a fixed clock and a fake AI. A recorder fails the run if any enabled button, link or field that appeared was never used (119 of 119 used).
 
-On 4 December 2026: 389 backend tests, 34 frontend unit tests and 149 browser tests passed.
+On 4 December 2026: 411 backend tests, 34 frontend unit tests and 163 browser tests passed.
 
 ### Comparing the AI models
 
@@ -376,7 +397,7 @@ AI mistakes and how they were caught will be summarised here as the project prog
 
 - Single receptionist role and no patient self-booking.
 - No doctor leave, blocked time or recurring appointments.
-- No reminders, billing, Medicare or clinical notes.
+- Messages are recorded, not sent. There are no reminders before appointments, and no billing, Medicare or clinical notes.
 - One clinic and one timezone.
 - Changing a doctor's hours does not move existing appointments.
 - Overlap protection depends on row locks in the booking service. A Postgres exclusion constraint would enforce it in the database itself.
