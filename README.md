@@ -1,329 +1,61 @@
-# Appointment Management System
+# Clinic Appointments
 
-A web app for receptionists at a hospital or specialist clinic to manage doctor appointments. It finds free slots and lets the receptionist book, reschedule, cancel and complete appointments without double-booking. An optional AI assistant turns a plain-English request into real free slots.
+**A booking system for clinic receptionists that never double-books, with an AI assistant that turns "Dr Perera next Tuesday afternoon, 30 minutes" into real free times.**
 
-Built as a pre-screening assessment for an AI Engineering Intern role.
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
+![React and TypeScript](https://img.shields.io/badge/React-TypeScript-3178C6?logo=typescript&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-608%20passing-007f3b)
 
-> **Status:** complete, and runs on your own computer with one command. It is not deployed online.
+![The appointments page, with the AI assistant showing what it understood and five free times](docs/screenshots/appointments.png)
+
+Built as a pre-screening assessment for an AI Engineering Intern role. All data is synthetic.
 
 ## Contents
 
-- [The problem](#the-problem)
+- [What it does](#what-it-does)
 - [Business value](#business-value)
-- [Features](#features)
-- [Design](#design)
-- [Architecture](#architecture)
-- [Data model](#data-model)
-- [Booking rules](#booking-rules)
-- [Messages to patients and doctors](#messages-to-patients-and-doctors)
-- [Time handling](#time-handling)
-- [Preventing double-booking](#preventing-double-booking)
-- [AI booking assistant](#ai-booking-assistant)
-- [API](#api)
+- [Quick start](#quick-start)
+- [Screenshots](#screenshots)
+- [How it works](#how-it-works)
+- [The AI assistant](#the-ai-assistant)
+- [Key decisions](#key-decisions)
 - [Security and privacy](#security-and-privacy)
-- [Project structure](#project-structure)
-- [Running locally](#running-locally)
 - [Testing](#testing)
-- [Use of AI](#use-of-ai)
-- [Known limitations](#known-limitations)
+- [Project structure](#project-structure)
+- [Limitations and next steps](#limitations-and-next-steps)
+- [How AI was used to build it](#how-ai-was-used-to-build-it)
 
-## The problem
+## What it does
 
-A receptionist needs to know quickly when a doctor is free, and must not give the same time to two patients. The system checks working hours and existing appointments before every booking and explains why when a booking is refused.
+A receptionist answers the phone, finds a time that suits the patient, and books it. This app makes that quick and safe:
+
+- **No double-booking.** Every booking is checked against the doctor's hours and both the doctor's and the patient's other appointments, even when two receptionists book at the same moment.
+- **The day at a glance.** Appointments as cards in time order, with counts and a filter by doctor.
+- **Each doctor's week.** A schedule grid like a paper appointment book. Click a free time to book it.
+- **Working hours with breaks.** Set each weekday's hours, split a day with a break, and see problems explained before saving.
+- **Type or speak a request.** The AI assistant shows what it understood, with the date written in full, and offers real free times. The receptionist always confirms.
+- **Patients and doctors told automatically.** Booking, moving or cancelling an appointment writes a message to the patient and the doctor, and new patients and doctors get a welcome.
+- **Melbourne time everywhere,** including on daylight saving days, whatever timezone the computer is in.
+- **Works without AI.** With no AI key, the assistant is hidden and everything else works.
 
 ## Business value
 
-The system is designed to protect a clinic's most limited resource: doctors' time. The benefits below are expected, and have not been measured in a real clinic.
+The system protects a clinic's most limited resource, doctors' time. These benefits are expected; they have not been measured in a real clinic.
 
 | Clinic problem | How the system helps | Expected benefit |
 |---|---|---|
-| Two patients are given the same time | Checks for doctor and patient clashes | Fewer complaints and less rearranging |
-| Patients wait while staff search for a time | Shows free slots for the chosen doctor and date | Shorter booking calls |
-| Cancelled slots stay empty | Makes the slot available again straight away | More chances to fill it |
-| Appointments are made outside working hours | Checks the doctor's hours on every booking | Less disruption for doctors |
-| A patient needs a specialty, not a certain doctor | The assistant searches all matching active doctors | Easier to find a suitable time |
+| Two patients are given the same time | Doctor and patient clashes are refused, even at the same moment | Fewer complaints and less rearranging |
+| Patients wait while staff search for a time | Free times appear at once, per doctor or per specialty | Shorter booking calls |
+| Cancelled times stay empty | A cancelled time is free again straight away | More chances to fill it |
+| Patients and doctors miss changes | A message is written for every booking, move and cancellation | Fewer surprises on the day |
+| Bookings outside a doctor's hours | Hours, including breaks, are checked every time | Less disruption for doctors |
 
-Reliable booking provides most of the value. The AI assistant makes spoken-style requests easier to enter, and the normal form remains available for simple bookings.
+Reliable booking provides most of the value. The assistant makes spoken-style requests faster to enter, and the normal form is always there. A clinic could measure success by time per booking, share of slots filled, cancelled slots rebooked, double-bookings (target zero), and how often staff correct the assistant.
 
-A clinic could measure success by:
+**What it doesn't do yet:** reduce no-shows or bring in new patients on its own. SMS reminders, a waiting list for cancelled times, patient self-booking after hours, reports, and links to existing practice software would help a clinic grow.
 
-- average time per booking, comparing the form with the assistant
-- share of available slots filled
-- cancelled slots that are rebooked
-- double-bookings per month, with a target of zero
-- how often receptionists correct the assistant
-
-### What it doesn't do yet
-
-This version is not expected to reduce no-shows or bring in new patients on its own. These additions could help a clinic grow, and are left for future work:
-
-- **SMS reminders**, to reduce missed appointments
-- **A waiting list**, to offer cancelled slots automatically
-- **Patient self-booking**, available after hours
-- **Reports**, showing busy times and empty slots
-- **Integration** with the practice software a clinic already uses
-
-## Features
-
-| Area | What the receptionist can do |
-|---|---|
-| Login | Sign in with a single receptionist role |
-| Day view | The day's appointments as cards in time order, with a doctor filter and counts by status |
-| Booking | Choose a doctor, date, duration, free time, patient and description, or click a free time on a doctor's schedule |
-| Appointments | Open one to see who booked it, then reschedule, cancel or mark as completed |
-| Messages | Automatic messages to the patient and doctor when an appointment is booked, rescheduled or cancelled, and a welcome for each new patient and doctor, all listed on a Messages page |
-| Doctors | Add and edit doctors, with an optional email and phone for messages. Each doctor's schedule page shows their week as a time grid, with working hours set per day, including breaks |
-| Patients | A full-width table with date of birth, age, phone and email. Search by name or phone, add and edit. New patients are added here, not in the booking form |
-| AI assistant | Type or say a request in plain English, check it, and choose from real free times |
-
-Every save shows a short confirmation, such as "Booked: Grace Murphy with Dr Perera, Friday, 11 December 2026 at 9:15 am."
-
-## Design
-
-The style follows patterns shared by clinic and health websites, including Cliniko, Jane, Halaxy, HotDoc, Healthdirect and the NHS design system:
-
-- A grey-tinted page with dark text, which the NHS recommends to reduce glare, one blue for actions, green for success and red for errors only.
-- A top bar with three clearly labelled sections and icons.
-- Appointments as cards in time order, and each doctor's week laid out like an appointment book, with time down the side.
-- Errors in working hours listed in a summary at the top, linked to each day, as the NHS error summary pattern recommends.
-- Status shown with a word as well as a colour, so colour is never the only signal.
-- A yellow and black focus ring for keyboard users, and a link to skip the header.
-- Dates written out in full, because 04/12 and 12/04 are easy to confuse.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    R[Receptionist] --> UI[React frontend]
-    UI -->|JSON and JWT| API[FastAPI routes]
-    API --> B[Booking service]
-    API --> A[AI assistant]
-    A -->|text, date and doctor list| G[LLM provider]
-    G -->|structured intent| A
-    A -->|validated intent| B
-    API --> DB[(Database)]
-    B --> DB
-```
-
-- **Frontend:** shows the screens and sends requests. It does not decide whether a booking is valid.
-- **API:** checks login and input, then calls the services.
-- **Booking service:** the one place that holds availability and booking rules.
-- **AI assistant:** parses text only. It cannot book, and its slots come from the booking service.
-
-| Part | Technology | Why |
-|---|---|---|
-| Backend | Python 3.12, FastAPI, SQLAlchemy 2, Pydantic v2 | Clear validation and a good fit for the AI feature |
-| Frontend | React, TypeScript, Vite, Tailwind | Typed UI code and quick local development |
-| Database | SQLite locally, Postgres for a shared server | No database install to run it |
-| AI | Groq `gpt-oss-120b` by default, Gemini optional | Chosen by the [comparison below](#comparing-the-ai-models); the provider is a setting |
-| Tests | pytest and vitest | Backend rules and frontend time formatting |
-
-The backend also runs on Postgres, set with `DATABASE_URL`. The booking race protection was tested there.
-
-## Data model
-
-```mermaid
-erDiagram
-    DOCTOR ||--o{ WORKING_HOURS : has
-    DOCTOR ||--o{ APPOINTMENT : receives
-    PATIENT ||--o{ APPOINTMENT : attends
-    USER {
-        int id
-        string email
-        string password_hash
-        string name
-    }
-    DOCTOR {
-        int id
-        string name
-        string specialty
-        bool active
-    }
-    WORKING_HOURS {
-        int id
-        int doctor_id
-        int weekday
-        time start_time
-        time end_time
-    }
-    PATIENT {
-        int id
-        string full_name
-        string phone
-        date date_of_birth
-        string email "optional"
-    }
-    APPOINTMENT {
-        int id
-        int doctor_id
-        int patient_id
-        datetime start_at
-        datetime end_at
-        string reason
-        string status
-        datetime created_at
-        datetime updated_at
-    }
-```
-
-An appointment starts as `booked` and can become `cancelled` or `completed`. Only a booked appointment can be rescheduled, cancelled or completed. It cannot be completed before its start time.
-
-## Booking rules
-
-1. The doctor must be active.
-2. The duration must be 15, 30, 45 or 60 minutes.
-3. The start must be on the 15-minute grid.
-4. The start cannot be in the past.
-5. The appointment must fit fully inside one working-hour block for that weekday.
-6. It cannot overlap another non-cancelled appointment for the same doctor.
-7. It cannot overlap another non-cancelled appointment for the same patient.
-
-Rescheduling runs the same rules and ignores the appointment being moved. Cancelling frees the slot. A broken rule returns HTTP 409 with a message the UI shows.
-
-Two appointments overlap when:
-
-```text
-existing.start < new.end AND existing.end > new.start
-```
-
-Intervals are half-open, `[start, end)`, so a 09:00 to 09:30 appointment and a 09:30 to 10:00 appointment do not clash.
-
-## Messages to patients and doctors
-
-Patients and doctors ask reception to book, move or cancel an appointment. When the receptionist saves the change, messages are written automatically:
-
-| Event | Patient | Doctor |
-|---|---|---|
-| Booked | Date, time, doctor and length, with a request to arrive 10 minutes early | Patient, time, length and description |
-| Rescheduled | The old and new times | The old and new times |
-| Cancelled | The cancelled time, and to call reception to rebook | The cancelled time |
-| New patient or doctor | A welcome with what to expect and how to make changes | A welcome explaining that reception sets working hours |
-
-- Patients get an SMS to their phone. Doctors get an email, or an SMS if they have no email.
-- A doctor with no email or phone is flagged on the Doctors page, and their message is marked as not sent instead of being lost.
-- Completing an appointment sends nothing.
-- Messages are saved after the change itself. If saving a message fails, the change still stands and the error is logged.
-
-**Demo mode:** messages are recorded and shown on the Messages page, but not sent, because every phone number and email here is invented. Connecting a real SMS or email service, such as Twilio or an email provider, would add one sending step to `backend/app/services/messages.py`.
-
-## Time handling
-
-- The clinic timezone is `Australia/Melbourne`.
-- Working hours are stored as clinic-local times. Appointments are stored in UTC.
-- Conversion happens for each date, so daylight saving changes are handled.
-- API times end in `Z`, and the UI always shows clinic time, even if the browser is elsewhere.
-
-Example: 9:00 am on 7 December 2026 in Melbourne is `2026-12-06T22:00:00Z`.
-
-## Preventing double-booking
-
-Checking for a clash and then saving is not enough, because two requests could pass the check at the same moment. The design adds:
-
-- **Row locks:** on Postgres, the doctor and patient rows are locked while a booking is checked and saved.
-- **A unique index:** one doctor cannot have two non-cancelled appointments with the same start. This also works on SQLite.
-
-SQLite does not support these row locks, so the local version cannot fully prevent two simultaneous, partly overlapping requests with different start times.
-
-## AI booking assistant
-
-Example request: "Dr Perera next Tuesday afternoon, 30 min follow-up for Nimal"
-
-The request can be typed or spoken. A spoken request is recorded in the browser, for up to 30 seconds, and turned into text by Whisper (`whisper-large-v3-turbo`) on Groq. The text appears in the box for the receptionist to check, and is never searched automatically, because speech recognition can mishear names.
-
-```mermaid
-sequenceDiagram
-    actor R as Receptionist
-    participant A as Assistant API
-    participant G as LLM provider
-    participant B as Booking service
-    R->>A: Plain-English request
-    A->>G: Text, today's date and doctor list
-    G-->>A: Structured intent
-    A->>A: Validate the intent
-    A->>B: Find free slots
-    B-->>A: Real free slots
-    A-->>R: Up to 5 choices
-    R->>B: Confirm through the normal booking endpoint
-    B-->>R: Booked, or a clear refusal
-```
-
-The intent can contain a doctor or specialty, date range, part of day, duration, patient search text and reason.
-
-| Situation | Behaviour |
-|---|---|
-| Invalid output from the model | Ask the receptionist to rephrase |
-| Unknown doctor, past date or invalid duration | Discard that value and ask for it |
-| Missing details | Open the booking form with the known fields filled in |
-| Provider timeout or quota error | Ask the receptionist to book manually |
-| No API key | Hide the assistant; everything else still works |
-
-The LLM never decides availability and never writes to the database.
-
-## API
-
-All routes except login and health need a bearer token.
-
-| Method and path | Purpose |
-|---|---|
-| `GET /health` | Health check |
-| `POST /auth/login` | Sign in and get a token |
-| `GET /auth/me` | Current user |
-| `GET, POST /doctors` | List or add doctors |
-| `PATCH /doctors/{id}` | Edit a doctor |
-| `GET, PUT /doctors/{id}/working-hours` | Read or replace weekly hours |
-| `GET /doctors/{id}/availability?date&duration` | Free slots |
-| `GET, POST /patients` | Search or add patients |
-| `PATCH /patients/{id}` | Edit a patient |
-| `GET, POST /appointments` | List by day and optional doctor, or book |
-| `PATCH /appointments/{id}` | Reschedule |
-| `POST /appointments/{id}/cancel` | Cancel |
-| `POST /appointments/{id}/complete` | Mark completed |
-| `GET /assistant/status` | Whether the assistant is enabled |
-| `POST /assistant/parse` | Turn text into an intent and free slots |
-| `POST /assistant/transcribe` | Turn a short recording into text |
-| `GET /messages` | Recent messages, filtered by recipient or appointment |
-
-Main errors: `401` not signed in, `404` not found, `409` booking rule broken, `422` invalid input, `503` assistant disabled. FastAPI will also serve interactive API docs at `/docs`.
-
-## Security and privacy
-
-- Passwords are hashed with bcrypt, and tokens expire after 8 hours.
-- One role: a signed-in receptionist can manage appointments, doctors and patients, but cannot delete anything. Cancelling keeps the record.
-- Each appointment records who booked it and who changed it last.
-- Sign-in locks for 15 minutes after 5 failed attempts for the same email and address.
-- The assistant allows 10 requests a minute per person, and 100 a day for the whole site, typed and spoken together. This keeps within Groq's free daily quota. Booking with the form is never limited.
-- API replies tell browsers not to guess file types, not to show the app inside other sites, and not to store replies.
-- Secrets come from environment variables and are never committed.
-- Only the request text, today's date and the doctor list are sent to the LLM provider. Stored patient records are not sent.
-- The request text or recording may include a patient name. Use synthetic names only.
-- All seed data will be synthetic.
-
-## Project structure
-
-The folders will contain:
-
-```text
-backend/
-  app/
-    routers/      API endpoints
-    services/     booking and availability rules
-    ai/           intent, LLM providers and assistant
-    models.py     database tables
-    schemas.py    request and response models
-    clock.py      timezone conversion
-    security.py   passwords and tokens
-  tests/          backend tests
-  evals/          assistant evaluation cases
-  seed.py         synthetic demo data
-frontend/
-  src/
-    pages/        Login, DayView, Doctors, Patients
-    components/   BookDialog, AppointmentCard, AssistantBox
-    api.ts        API client
-    time.ts       clinic time formatting
-```
-
-## Running locally
+## Quick start
 
 You need Git, Python 3.12 or newer and Node.js 20.19 or newer, on macOS or Linux. On Windows, use WSL. No database install is needed.
 
@@ -333,13 +65,17 @@ cd appointment-system
 ./run.sh
 ```
 
-Then open http://localhost:5173 and sign in with `reception@clinic.test` / `demo1234`. All data is synthetic.
+Open http://localhost:5173 and sign in:
 
-`run.sh` checks your Python and Node versions, installs the packages, creates `backend/.env` from the example, adds demo data, and starts the backend and the frontend. The first run takes a few minutes. Press Ctrl+C to stop both. Running it again skips what is already done.
+| Email | Password | Role |
+|---|---|---|
+| `reception@clinic.test` | `demo1234` | Receptionist |
 
-- **AI assistant and voice input:** optional. Add a free Groq key as `GROQ_API_KEY` in `backend/.env`, then run the script again. Without a key, the assistant is hidden and everything else works.
+`run.sh` checks your Python and Node versions, installs the packages, creates `backend/.env`, adds demo data with four doctors, ten patients and three weeks of appointments, then starts the backend and frontend. The first run takes a few minutes. Press Ctrl+C to stop. Running it again skips what is already done.
+
+- **AI assistant and voice input (optional):** add a free [Groq](https://console.groq.com/keys) key as `GROQ_API_KEY` in `backend/.env`, then run the script again.
 - **Other ports:** `BACKEND_PORT=8001 FRONTEND_PORT=5174 ./run.sh`
-- **Fresh demo data:** `cd backend && .venv/bin/python seed.py --reset` deletes everything and starts again.
+- **Fresh demo data:** `cd backend && .venv/bin/python seed.py --reset`
 - **API documentation:** http://localhost:8000/docs while it runs.
 
 <details>
@@ -365,91 +101,208 @@ npm run dev
 ```
 
 On Windows without WSL, use `.venv\Scripts\` in place of `.venv/bin/`.
+
+Settings, all optional locally:
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Database, SQLite by default. Postgres also works |
+| `JWT_SECRET` | Signs login tokens. Required, 32 bytes or more, when `APP_ENV=prod` |
+| `APP_ENV` | `dev` or `prod` |
+| `FRONTEND_ORIGIN` | The frontend's address, for browser access rules |
+| `GROQ_API_KEY` | Turns on the AI assistant and voice input |
+| `LLM_MODEL` | Another Groq model, optional |
+| `VITE_API_URL` | The backend's address, for the frontend |
+
 </details>
 
-Settings, all optional when running locally:
+## Screenshots
 
-| Variable | Used by | Purpose |
+| | |
+|---|---|
+| ![Booking form with numbered steps and the date written in full](docs/screenshots/booking.png) | ![A doctor's week as a schedule grid](docs/screenshots/doctor-schedule.png) |
+| **Booking:** numbered steps, real free times only | **A doctor's week:** click a free time to book |
+| ![Weekly working hours with a break](docs/screenshots/working-hours.png) | ![Automatic messages to the patient and doctor](docs/screenshots/messages.png) |
+| **Working hours:** breaks and problems shown before saving | **Messages:** written automatically for every change |
+| ![Doctors with specialty, contact details and hours](docs/screenshots/doctors.png) | ![Patients in a full-width table](docs/screenshots/patients.png) |
+| **Doctors:** specialty, contact details and hours | **Patients:** search by name or phone |
+
+## How it works
+
+```mermaid
+flowchart LR
+    R[Receptionist] --> UI[React frontend]
+    UI -->|JSON with a sign-in token| API[FastAPI]
+    API --> B[Booking service]
+    API --> AI[AI assistant]
+    API --> M[Messages]
+    AI -->|request text, date, doctor list| LLM[Language model on Groq]
+    AI -->|checked fields| B
+    B --> DB[(Database)]
+    M --> DB
+```
+
+| Layer | Technology |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS |
+| Backend | Python 3.12, FastAPI, SQLAlchemy 2, Pydantic 2 |
+| Database | SQLite locally, Postgres for a shared server |
+| AI | `openai/gpt-oss-120b` for requests and `whisper-large-v3-turbo` for speech, both on Groq |
+| Tests | pytest, Vitest and Playwright |
+
+**All booking rules live in one place,** `backend/app/services/booking.py`. The forms, the schedule grid and the AI assistant all go through it:
+
+1. The doctor must be active.
+2. The length must be 15, 30, 45 or 60 minutes, starting on the quarter hour.
+3. It cannot start in the past.
+4. It must fit inside one of the doctor's working blocks that day.
+5. It cannot overlap another appointment of the same doctor, or of the same patient.
+
+Two appointments overlap when `existing.start < new.end and existing.end > new.start`, so 9:00 to 9:30 and 9:30 to 10:00 can both be booked. Rescheduling runs the same rules. A broken rule returns a clear message, such as "The doctor already has an appointment at this time."
+
+**Simultaneous bookings.** Checking and then saving is not enough, because two requests can pass the check together. The service locks the doctor and patient rows while it checks and saves, and a unique index blocks two active appointments with the same start. On a real Postgres database, 8 requests sent at once for one time gave 1 booking and 7 clear refusals. SQLite has no row locks, so locally only identical start times are fully protected.
+
+**Time.** Working hours are stored as Melbourne clock times and appointments in UTC. Conversions are done per date, so daylight saving days have 23 or 25 hours and still work. The API always sends times ending in `Z`, and the screen always shows Melbourne time.
+
+**Messages.** When a receptionist books, moves or cancels an appointment, the patient gets an SMS and the doctor an email, or an SMS if they have no email. New patients and doctors get a welcome. In this demo, messages are recorded on the Messages page but not sent, because every phone number and email is invented. A real SMS or email service would be one extra step in `backend/app/services/messages.py`.
+
+## The AI assistant
+
+1. The receptionist types or says a request.
+2. The model turns it into fields: doctor or specialty, date, part of day, length, patient search text and description.
+3. Code checks every field and finds real free times with the booking service.
+4. The screen shows what was understood and up to five free times.
+5. The receptionist picks a time and the patient, and books through the normal form.
+
+**The model only turns text into data. Code makes every decision.** It has no tools, cannot read or change records, and never sees patient records. Its answer is treated like any untrusted input.
+
+| Guardrail | How |
+|---|---|
+| Least data | Only the request, today's calendar and the active doctors' names and specialties are sent |
+| Strict output | A strict JSON schema, checked again in code; unknown fields refused |
+| Checked values | Real active doctors only, dates from today to a year ahead, allowed lengths only |
+| Prompt injection | The request is treated as data, and the model has nothing dangerous it could do |
+| Human check | Full dates on screen, patient picked by hand, normal booking rules apply |
+| Limits | Sign-in required, 500 characters, 10 requests a minute per person and 100 a day |
+| Failure | If the model is down, the form still works |
+
+How the model was chosen, which data it may see, prompt injection, and when to use retrieval (RAG) or fine-tuning for clinic rules are explained in **[AI design and safety](docs/ai-design.md)**.
+
+## Key decisions
+
+| Decision | Why | Trade-off |
 |---|---|---|
-| `DATABASE_URL` | Backend | Database connection, SQLite by default |
-| `JWT_SECRET` | Backend | Signs login tokens |
-| `APP_ENV` | Backend | `dev` or `prod` |
-| `FRONTEND_ORIGIN` | Backend | Allowed frontend address |
-| `LLM_MODEL` | Backend | Model name, optional |
-| `GROQ_API_KEY` | Backend | Enables the assistant and voice input, optional |
-| `VITE_API_URL` | Frontend | Backend address |
+| Booking rules in one service | One place to test and trust; the AI cannot bypass it | Every feature must go through it |
+| The model only parses text | A wrong answer cannot book or leak anything | The receptionist must confirm each booking |
+| Choose the model by measuring | 60 synthetic requests compared Groq and Gemini on errors, accuracy, speed and cost | A small sample; see the limits below |
+| For real patient data, a model under a business agreement with Australian processing | Health data needs no training on it, little or no retention, and a signed data agreement | A closed model in an Australian region, or a self-hosted open model; the demo's free tier is not suitable |
+| Clinic facts added to each request now, RAG later | Doctors and dates change, so they come from the database every time | Many clinic rules would need retrieval; fine-tuning only for stable, repeated mistakes |
+| Run locally with one script, not deployed | Reviewers need nothing but Python and Node, and no keys leave the computer | No live link |
+| One receptionist role, nothing deleted | Matches the scope; cancelling keeps history | No manager or doctor accounts |
+| Messages recorded, not sent | All contact details are invented and real patient data is not allowed | Connecting a real service is still to do |
+| Store UTC, show Melbourne time | Correct across daylight saving and any computer's timezone | One clinic timezone only |
+
+## Security and privacy
+
+- Passwords are hashed with bcrypt, and sign-in tokens expire after 8 hours.
+- Sign-in locks for 15 minutes after 5 failed attempts for the same email and address.
+- Every page and API route needs a sign-in; a test checks that every route does.
+- Each appointment records who booked it and who changed it last. Nothing can be deleted; cancelling keeps the record.
+- API replies tell browsers not to guess file types, not to show the app inside other sites, and not to store replies.
+- Secrets come from `backend/.env`, which is never committed. Production refuses to start without a strong secret.
+- Error replies never repeat what was typed, so a password is never echoed back. Startup errors never print settings.
+- No stored patient record is sent to an AI service. A typed request may contain a name, so use invented names only.
 
 ## Testing
 
 ```bash
-cd backend && .venv/bin/pytest            # 411 tests
-cd frontend && npm test                   # 34 unit tests
-cd frontend && npm run test:e2e           # 163 browser tests, needs Google Chrome
+cd backend && .venv/bin/pytest          # 411 tests
+cd frontend && npm test                 # 34 unit tests
+cd frontend && npm run test:e2e         # 163 browser tests, needs Google Chrome
 ```
 
-The browser tests start their own backend and frontend on other ports, with their own database, so they never touch your data.
+- **Booking rules:** exact boundaries, back-to-back times, split shifts, the past, every status change, and simultaneous bookings.
+- **Time:** Melbourne summer, winter and both daylight saving days, run from other timezones.
+- **API and security:** sign-in, validation, conflicts, rate limits, headers and who changed what.
+- **AI:** every guardrail with a fake model, plus the model comparison below.
+- **Browser:** every page, error message and broken connection in Chrome, with its own database, a fixed clock, a fake model and a fake microphone. A recorder fails the run if any enabled button, link or field on screen was never used: 119 of 119 were used.
 
+The tests were also checked by breaking the code on purpose. Each break made a test fail, or a missing test was added.
 
-- **Booking rules:** boundaries, overlaps, split shifts, past times and every status change.
-- **Time:** Melbourne summer, winter and daylight saving changes.
-- **API:** login, validation, conflicts and time formats.
-- **Concurrency:** two simultaneous bookings produce one success and one refusal.
-- **AI:** fake provider tests, plus the [model comparison](#comparing-the-ai-models).
-- **Frontend:** clinic time shown correctly from another timezone.
-- **Limits and security:** login lock, assistant limits, security headers and who changed what.
-- **Browser:** 163 Playwright tests in Chrome cover every page, the validation and error messages, broken connections, the limits and voice input with a fake microphone. They use a separate database, a fixed clock and a fake AI. A recorder fails the run if any enabled button, link or field that appeared was never used (119 of 119 used).
+### Comparing AI models
 
-On 4 December 2026: 411 backend tests, 34 frontend unit tests and 163 browser tests passed.
+60 synthetic requests with expected answers: 40 were used to improve the prompt, and 20 were held back and run 3 times on each model.
 
-### Comparing the AI models
-
-There are 60 synthetic requests with expected answers. 40 were used to improve the prompt. The other 20 were kept back, then run 3 times on each model with a fixed prompt. Replies are scored after the app's own checks, because that is what the receptionist sees. Run on 3 and 4 December 2026.
-
-| Final test, 60 calls per model | Groq `gpt-oss-120b` | Gemini `3.5-flash-lite` |
+| Held-back test, 60 calls each | Groq `gpt-oss-120b` | Gemini `3.5-flash-lite` |
 |---|---|---|
-| Fully correct | 60 of 60 | 57 of 60 |
+| Fully correct | **60 of 60** | 57 of 60 |
 | Wrong doctor or date | 0 | 0 |
-| Invented a value | 0 | 2 |
-| Call failed | 0 | 1 |
-| Median time | 1.2 s | 6.1 s |
-| 95th percentile time | 2.7 s | 11.7 s |
-| Estimated cost per 1,000 requests | $0.58 | $0.47 |
+| Invented a value | **0** | 2 |
+| Call failed | **0** | 1 |
+| Median time | **1.2 s** | 6.1 s |
+| Cost per 1,000 requests, estimated | $0.58 | **$0.47** |
 
-Groq was chosen: no wrong or invented values, no failures, and about five times faster. `gemini-3.8-flash` was left out because all 17 practice calls tried failed.
-
-The practice requests were harder. With the final prompt Groq got 38 of 40: it once gave a believable but wrong date, and it followed an instruction hidden in a request. Gemini `3.5-flash-lite` was right in all 35 replies it gave, but 5 of 40 calls failed. Neither mistake can book anything, and the receptionist must check the details before confirming.
-
-Limits:
-
-- No model was trained. The 40 practice requests were only used to improve the prompt, and no request appears in the prompt.
-- The final requests are not fully independent. None repeats a practice request, but 5 of 20 share a sentence pattern with one and differ only in details such as the doctor or day. Both sets use the same six doctors and were drafted together by the same AI tool, then reviewed by a person.
-- The prompt was improved using Groq's mistakes, which could favour Groq.
-- 20 different requests is a small sample, the three runs repeat the same requests, and the calls were made over one evening.
-- Waiting for a rate limit was not counted as a failure. Groq's free tier allowed 200,000 tokens a day for this model, about 140 requests at the roughly 1,400 tokens each one uses. After that the assistant says it is unavailable and booking continues by hand.
-- 60 of 60 is therefore likely to be optimistic for real requests. New requests written by someone who has not seen the prompt would be a fairer test.
+These results are likely optimistic for real requests. The sets were drafted together, 5 of the 20 held-back requests share a sentence pattern with practice ones, the prompt was tuned on Groq's mistakes, and the sample is small. With the final prompt, Groq got 38 of 40 practice requests: once it gave a believable but wrong date, and once it followed an instruction hidden in a request. Neither could book anything. No model was trained; the practice requests only shaped the prompt.
 
 To repeat it, add `GROQ_API_KEY` and `GEMINI_API_KEY` to `backend/.env`, then from `backend/`:
 
 ```bash
-python -m evals.run_evals --split test --runs 3 --pause 4 groq:openai/gpt-oss-120b gemini:gemini-3.5-flash-lite
+.venv/bin/python -m evals.run_evals --split test --runs 3 --pause 4 groq:openai/gpt-oss-120b gemini:gemini-3.5-flash-lite
 ```
 
-## Use of AI
+## Project structure
 
-- **Claude (claude.ai):** stack selection, scope and design guidance.
-- **Claude Code:** planning, documentation and implementation support.
-- **Groq and Gemini APIs:** the in-app booking assistant, and the comparison above.
+```text
+run.sh                  start everything with one command
+backend/
+  app/
+    services/           booking rules and messages
+    routers/            API endpoints
+    ai/                 the model interface, prompt and checks
+    models.py           database tables
+    schemas.py          request and reply shapes, and their checks
+    clock.py            Melbourne and UTC conversion
+    limits.py           rate limits
+    security.py         passwords and sign-in tokens
+  tests/                backend tests
+  evals/                AI evaluation set and runner
+  seed.py               synthetic demo data
+frontend/
+  src/
+    pages/              Appointments, Doctors, a doctor's schedule, Patients, Messages, Sign in
+    components/         booking form, schedule grid, assistant, voice button and more
+    api.ts              API client
+    time.ts             Melbourne time on screen
+  e2e/                  browser tests
+docs/
+  ai-design.md          AI design and safety
+  screenshots/
+```
 
-AI mistakes and how they were caught will be summarised here as the project progresses.
+## Limitations and next steps
 
-## Known limitations
+**Limitations**
 
-- Single receptionist role and no patient self-booking.
-- No doctor leave, blocked time or recurring appointments.
-- Messages are recorded, not sent. There are no reminders before appointments, and no billing, Medicare or clinical notes.
-- One clinic and one timezone.
+- One receptionist role, one clinic and one timezone. No patient self-booking, doctor leave or recurring appointments.
+- Messages are recorded, not sent. There are no reminders before appointments, and no billing or clinical notes.
 - Changing a doctor's hours does not move existing appointments.
-- Overlap protection depends on row locks in the booking service. A Postgres exclusion constraint would enforce it in the database itself.
-- AI parsing quality depends on the model, and speech recognition can mishear names.
-- Rate limits are kept in the server's memory, so they reset when it restarts and would not be shared between several servers.
-- There are no database migrations. A changed table needs `python seed.py --reset`, which deletes all data.
+- On SQLite, only identical start times are fully protected from simultaneous bookings. Postgres is fully protected.
+- The model can still give a believable but wrong date, so the receptionist must check. Speech recognition can mishear names.
+- Groq's free tier allows about 140 assistant requests a day; after that, booking continues by hand.
+- Rate limits are kept in memory, so they reset when the server restarts.
+- There are no database migrations. A changed table needs `seed.py --reset`, which deletes all data.
+
+**Next steps**
+
+- Send real SMS and email reminders, which could also reduce missed appointments.
+- Move the AI to a provider under a business agreement with Australian processing before any real patient data is used.
+- Remove names from requests before they reach the model.
+- Add retrieval (RAG) for clinic rules once there are more than a few.
+- Test the assistant on requests written by people who have not seen the prompt.
+- Add a waiting list, reports and manager accounts.
+
+## How AI was used to build it
+
+- **Claude (claude.ai)** helped choose the stack and scope, and write the design.
+- **Claude Code** helped plan, write tests first, build each part and review it. Every change was read, tested and committed in small steps. AI mistakes were logged as they were found, for example a plan whose tests would start failing after a fixed date, tests that passed without the code they were meant to check, and a confirmation message that blocked clicks.
+- **Groq** runs the in-app assistant and speech recognition. **Gemini** was compared and not chosen.
