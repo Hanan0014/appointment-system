@@ -292,7 +292,7 @@ def test_api_parse(api, doctors):
         "start_at": "2026-12-06T22:00:00Z",
     }
     assert body["intent"]["date_from"] == MON
-    assert api.get("/assistant/status").json() == {"enabled": True}
+    assert api.get("/assistant/status").json() == {"enabled": True, "voice": False}
 
 
 def test_api_provider_failure_is_not_an_error(api):
@@ -307,7 +307,7 @@ def test_api_provider_failure_is_not_an_error(api):
 def test_api_without_a_key(api):
     use(None)
 
-    assert api.get("/assistant/status").json() == {"enabled": False}
+    assert api.get("/assistant/status").json() == {"enabled": False, "voice": False}
     response = api.post("/assistant/parse", json={"text": "x"})
     assert response.status_code == 503
     assert response.json() == {"detail": "The assistant is not set up."}

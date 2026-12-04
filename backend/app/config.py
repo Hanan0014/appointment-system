@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     llm_model: str = ""  # empty means the provider's default
     groq_api_key: SecretStr = SecretStr("")
     gemini_api_key: SecretStr = SecretStr("")
+    voice_model: str = "whisper-large-v3-turbo"  # speech to text, on Groq
 
     @model_validator(mode="after")
     def check_production_secret(self) -> Self:

@@ -111,6 +111,38 @@ class OpenAICompatibleProvider:
         )
 
 
+class WhisperTranscriber:
+    """Speech to text with Whisper on Groq. The text is shown to the receptionist to check."""
+
+    def __init__(self, api_key: str, model: str, timeout: float = TIMEOUT_SECONDS) -> None:
+        self.model = model
+        self._client = OpenAI(
+            base_url=PROVIDERS["groq"][0], api_key=api_key, timeout=timeout, max_retries=0
+        )
+
+    def transcribe(self, audio: bytes, content_type: str, hint: str) -> str:
+        extension = content_type.split("/")[-1]
+        try:
+            reply = self._client.audio.transcriptions.create(
+                model=self.model,
+                file=(f"speech.{extension}", audio, content_type),
+                language="en",
+                prompt=hint,  # helps with names Whisper might not know
+                temperature=0,
+            )
+            return reply.text
+        except (OpenAIError, AttributeError, TypeError, ValueError) as error:
+            status = getattr(error, "status_code", "no status")
+            logger.warning("Transcription failed: %s (%s)", type(error).__name__, status)
+            raise ProviderError("The transcription call failed") from None
+
+
+def make_transcriber(config: Settings) -> WhisperTranscriber | None:
+    """Voice needs a Groq key, whichever model reads the text."""
+    key = config.groq_api_key.get_secret_value()
+    return WhisperTranscriber(key, config.voice_model) if key else None
+
+
 def make_provider(config: Settings) -> LLMProvider | None:
     """Return the chosen provider, or None if it has no API key."""
     keys = {"groq": config.groq_api_key, "gemini": config.gemini_api_key}
@@ -122,8 +154,14 @@ def make_provider(config: Settings) -> LLMProvider | None:
 
 
 _provider = make_provider(settings)
+_transcriber = make_transcriber(settings)
 
 
 def get_provider() -> LLMProvider | None:
     """FastAPI dependency, so tests can use a fake provider."""
     return _provider
+
+
+def get_transcriber() -> WhisperTranscriber | None:
+    """FastAPI dependency, so tests can use a fake transcriber."""
+    return _transcriber

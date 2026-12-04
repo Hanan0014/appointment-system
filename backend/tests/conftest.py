@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 from app import limits
-from app.ai.providers import get_provider
+from app.ai.providers import get_provider, get_transcriber
 from app.db import Base, get_db, make_engine
 from app.main import app
 from app.models import User
@@ -27,6 +27,7 @@ def client(db):
     app.dependency_overrides[get_db] = lambda: db
     # A developer's real .env may hold API keys. Tests must never use them.
     app.dependency_overrides[get_provider] = lambda: None
+    app.dependency_overrides[get_transcriber] = lambda: None
     limits.clear_all()  # counts from one test must not limit the next
     # Without a "with" block the startup code does not run, so app.db is untouched.
     yield TestClient(app)
