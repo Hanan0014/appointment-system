@@ -11,6 +11,7 @@ Built as a pre-screening assessment for an AI Engineering Intern role.
 - [The problem](#the-problem)
 - [Business value](#business-value)
 - [Features](#features)
+- [Design](#design)
 - [Architecture](#architecture)
 - [Data model](#data-model)
 - [Booking rules](#booking-rules)
@@ -66,12 +67,25 @@ This version is not expected to reduce no-shows or bring in new patients on its 
 | Area | What the receptionist can do |
 |---|---|
 | Login | Sign in with a single receptionist role |
-| Day view | See each doctor's appointments for a chosen day, or all doctors together |
-| Booking | Choose a doctor, date, duration, free slot, patient and reason |
-| Appointments | Reschedule, cancel or mark as completed |
+| Day view | A time grid with a column per doctor, their working hours, counts by status and a line for now |
+| Booking | Click a free time on the grid, or choose a doctor, date, duration, free time, patient and reason |
+| Appointments | Open one to see who booked it, then reschedule, cancel or mark as completed |
 | Doctors | Add and edit doctors and their weekly hours, including split shifts |
 | Patients | Search by name or phone, add and edit |
-| AI assistant | Type a request in plain English and choose from real free slots |
+| AI assistant | Type or say a request in plain English, check it, and choose from real free times |
+
+Every save shows a short confirmation, such as "Booked: Grace Murphy with Dr Perera, Friday, 11 December 2026 at 9:15 am."
+
+## Design
+
+The style follows patterns shared by clinic and health websites, including Cliniko, Jane, Halaxy, HotDoc, Healthdirect and the NHS design system:
+
+- A grey-tinted page with dark text, which the NHS recommends to reduce glare, one blue for actions, green for success and red for errors only.
+- A top bar with three clearly labelled sections and icons.
+- A schedule laid out like an appointment book, with time down the side.
+- Status shown with a word as well as a colour, so colour is never the only signal.
+- A yellow and black focus ring for keyboard users, and a link to skip the header.
+- Dates written out in full, because 04/12 and 12/04 are easy to confuse.
 
 ## Architecture
 
@@ -193,6 +207,8 @@ SQLite does not support these row locks, so the local version cannot fully preve
 
 Example request: "Dr Perera next Tuesday afternoon, 30 min follow-up for Nimal"
 
+The request can be typed or spoken. A spoken request is recorded in the browser, for up to 30 seconds, and turned into text by Whisper (`whisper-large-v3-turbo`) on Groq. The text appears in the box for the receptionist to check, and is never searched automatically, because speech recognition can mishear names.
+
 ```mermaid
 sequenceDiagram
     actor R as Receptionist
@@ -243,15 +259,21 @@ All routes except login and health need a bearer token.
 | `POST /appointments/{id}/complete` | Mark completed |
 | `GET /assistant/status` | Whether the assistant is enabled |
 | `POST /assistant/parse` | Turn text into an intent and free slots |
+| `POST /assistant/transcribe` | Turn a short recording into text |
 
 Main errors: `401` not signed in, `404` not found, `409` booking rule broken, `422` invalid input, `503` assistant disabled. FastAPI will also serve interactive API docs at `/docs`.
 
 ## Security and privacy
 
 - Passwords are hashed with bcrypt, and tokens expire after 8 hours.
+- One role: a signed-in receptionist can manage appointments, doctors and patients, but cannot delete anything. Cancelling keeps the record.
+- Each appointment records who booked it and who changed it last.
+- Sign-in locks for 15 minutes after 5 failed attempts for the same email and address.
+- The assistant allows 10 requests a minute per person, and 100 a day for the whole site, typed and spoken together. This keeps within Groq's free daily quota. Booking with the form is never limited.
+- API replies tell browsers not to guess file types, not to show the app inside other sites, and not to store replies.
 - Secrets come from environment variables and are never committed.
 - Only the request text, today's date and the doctor list are sent to the LLM provider. Stored patient records are not sent.
-- The request text may include a patient name the receptionist typed. Use synthetic names only.
+- The request text or recording may include a patient name. Use synthetic names only.
 - All seed data will be synthetic.
 
 ## Project structure
@@ -297,17 +319,16 @@ Run steps will be added with the first working version. Local use will need Pyth
 
 ## Testing
 
-Planned checks:
-
 - **Booking rules:** boundaries, overlaps, split shifts, past times and every status change.
 - **Time:** Melbourne summer, winter and daylight saving changes.
 - **API:** login, validation, conflicts and time formats.
 - **Concurrency:** two simultaneous bookings produce one success and one refusal.
 - **AI:** fake provider tests, plus the [model comparison](#comparing-the-ai-models).
 - **Frontend:** clinic time shown correctly from another timezone.
-- **Browser:** 117 Playwright tests in Chrome cover every page, the validation and error messages, and broken connections. They use a separate database, a fixed clock and a fake AI. A recorder fails the run if any enabled button, link or field that appeared was never used (76 of 76 used).
+- **Limits and security:** login lock, assistant limits, security headers and who changed what.
+- **Browser:** 132 Playwright tests in Chrome cover every page, the validation and error messages, broken connections, the limits and voice input with a fake microphone. They use a separate database, a fixed clock and a fake AI. A recorder fails the run if any enabled button, link or field that appeared was never used (87 of 87 used).
 
-Results, including failures, will be recorded here.
+On 4 December 2026: 389 backend tests, 26 frontend unit tests and 132 browser tests passed.
 
 ### Comparing the AI models
 
@@ -358,4 +379,6 @@ AI mistakes and how they were caught will be summarised here as the project prog
 - One clinic and one timezone.
 - Changing a doctor's hours does not move existing appointments.
 - Overlap protection depends on row locks in the booking service. A Postgres exclusion constraint would enforce it in the database itself.
-- AI parsing quality depends on the model.
+- AI parsing quality depends on the model, and speech recognition can mishear names.
+- Rate limits are kept in the server's memory, so they reset when it restarts and would not be shared between several servers.
+- There are no database migrations. A changed table needs `python seed.py --reset`, which deletes all data.
