@@ -3,25 +3,35 @@ import {
   breakApi, call, doctorId, expect, FRIDAY, MONDAY, OFFLINE, SATURDAY, test, TUESDAY, WEDNESDAY,
 } from './fixtures'
 
-const column = (page: Page, doctor: string) => page.getByRole('region', { name: doctor, exact: true })
+const list = (page: Page) => page.getByRole('list', { name: 'Appointments' })
+/** The doctor's appointment cards on the day's list. */
+const cards = (page: Page, doctor: string) =>
+  list(page).getByRole('button', { name: new RegExp(` with ${doctor}, `) })
 const title = (page: Page) => page.getByRole('heading', { level: 1 })
 const details = (page: Page) => page.getByRole('dialog', { name: 'Appointment details' })
 const summary = (page: Page) => page.getByRole('definition')
 
 /** Open the doctor's first appointment of the day. */
 async function open(page: Page, doctor: string) {
-  await column(page, doctor).getByRole('button', { name: /(Booked|Completed|Cancelled)$/ }).first().click()
+  await cards(page, doctor).first().click()
   await expect(details(page)).toBeVisible()
   return details(page)
 }
 
-test('shows each doctor with their hours and a count', async ({ signedIn: page }) => {
-  await page.goto('/')
-  for (const doctor of ['Dr Chen', 'Dr Perera', 'Dr Rossi', 'Dr Wilson']) {
-    await expect(column(page, doctor)).toBeVisible()
-  }
-  await expect(page.getByText('Working 9:00 am to 12:00 pm, 1:00 pm to 5:00 pm')).toBeVisible()
-  await expect(page.getByText('0 appointments')).toBeVisible() // Dr Rossi, today
+test('shows the day as cards in time order', async ({ signedIn: page }) => {
+  await page.goto(`/?date=${TUESDAY}`)
+  await expect(list(page).getByRole('button')).toHaveCount(3)
+  const names = await list(page).getByRole('button').evaluateAll((all) =>
+    all.map((b) => b.getAttribute('aria-label')),
+  )
+  expect(names).toHaveLength(3)
+  const minutes = names.map((name) => {
+    const [, hour, minute, half] = name!.match(/^(\d+):(\d\d) ([ap]m)/)!
+    return ((Number(hour) % 12) + (half === 'pm' ? 12 : 0)) * 60 + Number(minute)
+  })
+  expect(minutes).toEqual([...minutes].sort((a, b) => a - b))
+  await expect(list(page)).toContainText('Dr Wilson, GP')
+  await expect(list(page)).toContainText('30 min')
   await expect(summary(page)).toHaveText(['3', '0', '0'])
 })
 
@@ -49,50 +59,24 @@ test('date picker', async ({ signedIn: page }) => {
 test('doctor filter', async ({ signedIn: page }) => {
   await page.goto('/')
   await page.getByLabel('Show').selectOption('Dr Rossi')
-  await expect(column(page, 'Dr Rossi')).toBeVisible()
-  await expect(column(page, 'Dr Wilson')).toHaveCount(0)
+  await expect(cards(page, 'Dr Wilson')).toHaveCount(0)
+  await expect(page.getByText('No appointments on this day.')).toBeVisible() // Dr Rossi has none today
   await page.getByLabel('Show').selectOption('All doctors')
-  await expect(column(page, 'Dr Wilson')).toBeVisible()
+  await expect(cards(page, 'Dr Wilson')).toHaveCount(1)
 })
 
 for (const query of ['?date=abc', '?date=2026-02-31', '?date=9999-12-31', '?doctor=abc']) {
   test(`a bad address ${query} shows today`, async ({ signedIn: page }) => {
     await page.goto(`/${query}`)
     await expect(title(page)).toHaveText('Tuesday, 8 December 2026')
-    await expect(column(page, 'Dr Wilson')).toBeVisible()
+    await expect(list(page)).toBeVisible()
   })
 }
 
-test('a weekend shows nobody working and nothing to click', async ({ signedIn: page }) => {
+test('a day with no appointments says so', async ({ signedIn: page }) => {
   await page.goto(`/?date=${SATURDAY}`)
-  await expect(page.getByText('Not working today')).toHaveCount(4)
-  await expect(page.getByRole('button', { name: /^Book \d/ })).toHaveCount(0)
-})
-
-test('earlier times today and past days cannot be clicked', async ({ signedIn: page }) => {
-  await page.goto(`/?date=${TUESDAY}`)
-  const wilson = column(page, 'Dr Wilson')
-  await expect(wilson.getByRole('button', { name: 'Book 10:30 am with Dr Wilson' })).toBeVisible()
-  await expect(wilson.getByRole('button', { name: 'Book 9:45 am with Dr Wilson' })).toHaveCount(0)
-  await page.goto(`/?date=${MONDAY}`)
-  await expect(column(page, 'Dr Wilson')).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Book \d/ })).toHaveCount(0)
-})
-
-test('clicking a free time books it', async ({ signedIn: page }) => {
-  await page.goto(`/?date=${FRIDAY}`)
-  await column(page, 'Dr Rossi').getByRole('button', { name: 'Book 2:15 pm with Dr Rossi' }).click()
-  const dialog = page.getByRole('dialog', { name: 'Book appointment' })
-  await expect(dialog.getByLabel('Doctor', { exact: true })).toHaveValue(String(4))
-  await expect(dialog.getByRole('button', { name: '2:15 pm', exact: true })).toHaveAttribute('aria-pressed', 'true')
-  await dialog.getByLabel('Search patients').fill('Hiro')
-  await dialog.getByRole('button', { name: /Hiro Tanaka/ }).click()
-  await dialog.getByLabel('Reason').fill('Knee check')
-  await dialog.getByRole('button', { name: 'Book', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Booked: Hiro Tanaka with Dr Rossi')
-  await expect(column(page, 'Dr Rossi').getByRole('button', { name: '2:15 pm Hiro Tanaka, Booked' })).toBeVisible()
-  await page.getByRole('button', { name: 'Dismiss' }).click()
-  await expect(page.getByRole('status')).toBeEmpty()
+  await expect(page.getByText('No appointments on this day.')).toBeVisible()
+  await expect(summary(page)).toHaveText(['0', '0', '0'])
 })
 
 test('details show who booked it, and close with the X', async ({ signedIn: page }) => {
@@ -131,7 +115,7 @@ test('a past appointment can be completed', async ({ signedIn: page }) => {
   const dialog = await open(page, 'Dr Perera')
   await dialog.getByRole('button', { name: 'Mark completed' }).click()
   await expect(page.getByRole('status')).toContainText('Completed: Nimal Silva with Dr Perera.')
-  await expect(column(page, 'Dr Perera').getByRole('button', { name: /Completed$/ })).toBeVisible()
+  await expect(cards(page, 'Dr Perera')).toHaveAccessibleName(/Completed$/)
 })
 
 test('a future appointment cannot be completed', async ({ signedIn: page }) => {
@@ -172,15 +156,11 @@ for (const [action, buttons] of [
   })
 }
 
-test('an inactive doctor shows only on days with appointments', async ({
+test('an inactive doctor’s appointments are still listed', async ({
   signedIn: page, request, token,
 }) => {
   const id = await doctorId(request, token, 'Dr Wilson')
   await call(request, token, 'PATCH', `/doctors/${id}`, { active: false })
   await page.goto(`/?date=${TUESDAY}`)
-  await expect(page.getByText('Dr Wilson (inactive)')).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Book \d.+Dr Wilson$/ })).toHaveCount(0)
-  await page.goto(`/?date=${SATURDAY}`)
-  await expect(column(page, 'Dr Chen')).toBeVisible()
-  await expect(column(page, 'Dr Wilson')).toHaveCount(0)
+  await expect(cards(page, 'Dr Wilson')).toHaveCount(1)
 })

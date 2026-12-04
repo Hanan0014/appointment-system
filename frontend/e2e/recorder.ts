@@ -23,16 +23,19 @@ export function recordControls() {
     if (/^\d+:\d\d [ap]m$/.test(name)) name = '(free time)'
     else if (/^\d+:\d\d [ap]m, /.test(name)) name = '(suggested time)'
     else if (element.closest('[aria-label="Matching patients"]')) name = '(patient result)'
-    else if (/^Book \d+:\d\d [ap]m with /.test(name)) name = '(free time on the schedule)'
+    else if (/^Book \d+:\d\d [ap]m (with|on) /.test(name)) name = '(free time on the schedule)'
     else if (/^\d+:\d\d [ap]m .+, (Booked|Completed|Cancelled)$/.test(name)) name = '(appointment)'
     else if (/^Stop \(\d+s\)$/.test(name)) name = 'Stop (seconds left)'
     else if (/^Edit ./.test(name)) name = 'Edit (patient)'
+    // The same control on each weekday counts once, such as "Monday start 1".
+    name = name.replace(/\b(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g, '(day)').replace(/ \d+$/, ' n')
     const area = element.closest('dialog')
       ? 'dialog'
       : element.closest('header')
         ? 'header'
         : (element.closest('section[aria-label="Booking assistant"]') && 'assistant') || 'page'
-    return `${location.pathname} | ${area} | ${tag} | ${name}`
+    const path = location.pathname.replace(/\/\d+$/, '/(id)')
+    return `${path} | ${area} | ${tag} | ${name}`
   }
 
   function look() {
@@ -52,15 +55,25 @@ export function recordControls() {
 
   for (const type of ['click', 'input', 'change']) document.addEventListener(type, use, true)
   document.addEventListener('DOMContentLoaded', () => {
-    new MutationObserver(look).observe(document.body, {
+    // The router changes the address before it swaps the page, so wait for the page to settle.
+    let timer = 0
+    const lookSoon = () => {
+      clearTimeout(timer)
+      timer = window.setTimeout(look, 250)
+    }
+    new MutationObserver(lookSoon).observe(document.body, {
       childList: true, subtree: true, attributes: true,
     })
     look()
   })
   Object.assign(window, {
-    __controls: () => {
-      look()
-      return { seen: [...seen], used: [...used] }
-    },
+    // Waits like lookSoon, in case a test ends just as the address changes.
+    __controls: () =>
+      new Promise((done) =>
+        setTimeout(() => {
+          look()
+          done({ seen: [...seen], used: [...used] })
+        }, 300),
+      ),
   })
 }

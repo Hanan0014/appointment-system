@@ -73,7 +73,7 @@ test('edits every field, then clears the email', async ({ signedIn: page }) => {
   await page.getByLabel('Date of birth').fill('1980-01-01')
   await page.getByLabel('Email (optional)').fill('n@example.com')
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByText('Born 1 January 1980')).toBeVisible()
+  await expect(page.getByRole('row', { name: /Nimal Perera/ })).toContainText('1 January 1980')
   await expect(page.getByText('0491 571 804')).toBeVisible()
   await expect(page.getByText('n@example.com')).toBeVisible()
   await page.getByRole('button', { name: 'Edit Nimal Perera' }).click()
@@ -136,6 +136,25 @@ test('only 20 results are shown, with a hint', async ({ signedIn: page, request,
     })
   }
   await page.reload()
-  await expect(page.getByRole('listitem')).toHaveCount(20)
+  await expect(page.getByRole('row')).toHaveCount(21) // a heading row and 20 patients
   await expect(page.getByText('Showing the first 20.')).toBeVisible()
+})
+
+test('the table shows each patient’s details in columns', async ({ signedIn: page }) => {
+  const row = page.getByRole('row', { name: /Nimal Silva/ })
+  await expect(row.getByRole('cell')).toHaveText(['14 March 1985', '41', '0491 570 006', 'None', 'Edit'])
+  const headings = page.getByRole('columnheader')
+  await expect(headings).toHaveText(['Name', 'Date of birth', 'Age', 'Phone', 'Email', 'Actions'])
+})
+
+test('the page uses the full width', async ({ signedIn: page }) => {
+  const table = await page.getByRole('table').boundingBox()
+  const main = await page.locator('main').boundingBox()
+  expect(table!.width).toBeGreaterThan(main!.width - 40)
+})
+
+test('the table scrolls inside its box on a phone, not the whole page', async ({ signedIn: page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByRole('table')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
 })

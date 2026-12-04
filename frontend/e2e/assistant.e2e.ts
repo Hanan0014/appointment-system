@@ -24,7 +24,7 @@ test('a suggested time can be checked and booked', async ({ signedIn: page }) =>
   }
   await box(page).getByRole('button', { name: /^9:15 am, Dr Perera/ }).click()
   await expect(dialog(page).getByLabel('Date', { exact: true })).toHaveValue(FRIDAY)
-  await expect(dialog(page).getByLabel('Reason')).toHaveValue('Check up')
+  await expect(dialog(page).getByLabel('Description')).toHaveValue('Check up')
   await expect(dialog(page).getByRole('button', { name: '9:15 am', exact: true })).toHaveAttribute(
     'aria-pressed', 'true',
   )
@@ -33,7 +33,7 @@ test('a suggested time can be checked and booked', async ({ signedIn: page }) =>
   await dialog(page).getByRole('button', { name: /Grace Murphy/ }).click()
   await book.click()
   await expect(
-    page.getByRole('region', { name: 'Dr Perera', exact: true }).getByRole('button', { name: '9:15 am Grace Murphy, Booked' }),
+    page.getByRole('button', { name: '9:15 am Grace Murphy with Dr Perera, Booked' }),
   ).toBeVisible()
   await expect(input(page)).toHaveValue('')
 })
@@ -118,7 +118,7 @@ for (const name of ['switched off', 'unreachable']) {
         : route.fulfill({ json: { enabled: false }, headers: { 'access-control-allow-origin': '*' } }),
     )
     await page.reload()
-    await expect(page.getByRole('region', { name: 'Dr Wilson' })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Appointments' })).toBeVisible()
     await expect(box(page)).toHaveCount(0)
     await page.getByRole('button', { name: 'Book appointment' }).click()
     await expect(dialog(page)).toBeVisible()

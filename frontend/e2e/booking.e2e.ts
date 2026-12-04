@@ -4,8 +4,11 @@ import {
 } from './fixtures'
 
 const dialog = (page: Page) => page.getByRole('dialog')
-const slot = (page: Page, doctor: string, label: string) =>
-  page.getByRole('region', { name: doctor, exact: true }).getByRole('button', { name: label })
+/** An appointment card on the day's list, by the start of its name and its doctor. */
+const card = (page: Page, doctor: string, start: string) =>
+  page
+    .getByRole('list', { name: 'Appointments' })
+    .getByRole('button', { name: new RegExp(`^${start}.* with ${doctor}, `) })
 const time = (page: Page, name: string) => dialog(page).getByRole('button', { name, exact: true })
 const bookButton = (page: Page) => dialog(page).getByRole('button', { name: 'Book', exact: true })
 
@@ -22,7 +25,7 @@ async function pickPatient(page: Page, name: string) {
 async function fill(page: Page, patient = 'Isla Brown') {
   await dialog(page).getByLabel('Doctor', { exact: true }).selectOption('Dr Wilson, GP')
   await pickPatient(page, patient)
-  await dialog(page).getByLabel('Reason').fill('Cough')
+  await dialog(page).getByLabel('Description').fill('Cough')
   await time(page, '4:30 pm').click()
 }
 
@@ -31,10 +34,12 @@ test('books an appointment', async ({ signedIn: page }) => {
   await fill(page)
   await bookButton(page).click()
   await expect(dialog(page)).toHaveCount(0)
-  await expect(slot(page, 'Dr Wilson', '4:30 pm Isla Brown, Booked')).toBeVisible()
+  await expect(card(page, 'Dr Wilson', '4:30 pm Isla Brown')).toBeVisible()
   await expect(page.getByRole('status')).toContainText(
     'Booked: Isla Brown with Dr Wilson, Friday, 11 December 2026 at 4:30 pm.',
   )
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(page.getByRole('status')).toBeEmpty()
 })
 
 test('a double click books once', async ({ signedIn: page }) => {
@@ -42,7 +47,7 @@ test('a double click books once', async ({ signedIn: page }) => {
   await fill(page)
   await bookButton(page).dblclick()
   await expect(dialog(page)).toHaveCount(0)
-  await expect(slot(page, 'Dr Wilson', '4:30 pm Isla Brown, Booked')).toHaveCount(1)
+  await expect(card(page, 'Dr Wilson', '4:30 pm Isla Brown')).toHaveCount(1)
 })
 
 test('Book stays disabled until everything is filled in', async ({ signedIn: page }) => {
@@ -54,9 +59,9 @@ test('Book stays disabled until everything is filled in', async ({ signedIn: pag
   await expect(bookButton(page)).toBeDisabled()
   await pickPatient(page, 'Isla Brown')
   await expect(bookButton(page)).toBeDisabled()
-  await dialog(page).getByLabel('Reason').fill('   ')
+  await dialog(page).getByLabel('Description').fill('   ')
   await expect(bookButton(page)).toBeDisabled()
-  await dialog(page).getByLabel('Reason').fill('Cough')
+  await dialog(page).getByLabel('Description').fill('Cough')
   await expect(bookButton(page)).toBeEnabled()
 })
 
@@ -177,7 +182,7 @@ test('closes with the button and with Escape, booking nothing', async ({ signedI
   await page.getByRole('button', { name: 'Book appointment' }).click()
   await dialog(page).getByRole('button', { name: 'Close dialog' }).click()
   await expect(dialog(page)).toHaveCount(0)
-  await expect(slot(page, 'Dr Wilson', /^4:30 pm/)).toHaveCount(0)
+  await expect(card(page, 'Dr Wilson', '4:30 pm')).toHaveCount(0)
 })
 
 test('patient can be changed, and a search can find nobody', async ({ signedIn: page }) => {
@@ -190,31 +195,21 @@ test('patient can be changed, and a search can find nobody', async ({ signedIn: 
   await expect(dialog(page)).toContainText('Grace Murphy')
 })
 
-test('a new patient can be added while booking', async ({ signedIn: page }) => {
+test('the form only finds patients, and points to the Patients page for new ones', async ({
+  signedIn: page,
+}) => {
   await open(page)
-  await dialog(page).getByRole('button', { name: 'Add a new patient' }).click()
-  await dialog(page).getByRole('button', { name: 'Back to search' }).click()
-  await dialog(page).getByRole('button', { name: 'Add a new patient' }).click()
-  const add = dialog(page).getByRole('button', { name: 'Add patient' })
-  await expect(add).toBeDisabled()
-  await dialog(page).getByLabel('Full name').fill('Zed New')
-  await dialog(page).getByLabel('Phone').fill('0491 571 804')
-  await expect(add).toBeDisabled()
-  await dialog(page).getByLabel('Date of birth').fill('2027-01-01')
-  await dialog(page).getByLabel('Email (optional)').fill('zed@example.com')
-  await add.click()
-  await expect(dialog(page).getByRole('alert')).toContainText(
-    'Date of birth cannot be in the future',
-  )
-  await dialog(page).getByLabel('Date of birth').fill('1990-05-05')
-  await add.click()
-  await expect(dialog(page)).toContainText('Zed New')
-  await expect(dialog(page).getByRole('button', { name: 'Change' })).toBeVisible()
+  await expect(dialog(page).getByRole('button', { name: 'Add a new patient' })).toHaveCount(0)
+  await expect(dialog(page)).toContainText('Not listed? Add new patients on the Patients page.')
+  await dialog(page).getByRole('link', { name: 'Patients page' }).click()
+  await expect(page).toHaveURL('/patients')
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Patients')
 })
 
 async function reschedule(page: Page) {
   await page.goto(`/?date=${TUESDAY}`)
-  await slot(page, 'Dr Wilson', /Amara Jones, Booked$/).click()
+  await card(page, 'Dr Wilson', '.*Amara Jones').click()
   await dialog(page).getByRole('button', { name: 'Reschedule' }).click()
   await expect(dialog(page)).toHaveAccessibleName('Reschedule appointment')
 }
@@ -227,7 +222,7 @@ test('reschedules an appointment', async ({ signedIn: page }) => {
   await time(page, '4:15 pm').click()
   await dialog(page).getByRole('button', { name: 'Save new time' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Friday, 11 December 2026')
-  await expect(slot(page, 'Dr Wilson', '4:15 pm Amara Jones, Booked')).toBeVisible()
+  await expect(card(page, 'Dr Wilson', '4:15 pm Amara Jones')).toBeVisible()
   await expect(page.getByRole('status')).toContainText('Moved: Amara Jones with Dr Wilson')
 })
 
