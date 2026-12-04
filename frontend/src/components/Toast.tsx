@@ -25,17 +25,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     <ToastContext value={show}>
       {children}
       {/* Always present, so screen readers announce each new message. */}
-      {/* Bottom left, away from the Edit and Book buttons on the right of each page. */}
-      <div role="status" aria-live="polite" className="fixed inset-x-4 bottom-4 z-50 flex justify-center sm:inset-x-auto sm:left-6">
+      {/* Clicks pass through the message to the page, except on Dismiss, so it never blocks work. */}
+      <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-center sm:inset-x-auto sm:left-6">
         {message && (
-          <div className="flex max-w-md items-start gap-3 rounded-xl bg-ink px-4 py-3 text-white shadow-lg">
+          <div className="flex max-w-md items-start gap-3 rounded-xl bg-ink/95 px-4 py-3 text-white shadow-lg">
             <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0 text-[#78be20]" />
             <p className="text-sm">{message}</p>
             <button
               type="button"
               aria-label="Dismiss"
               onClick={() => setMessage('')}
-              className="-m-1 cursor-pointer rounded p-1 text-white/80 hover:text-white"
+              className="pointer-events-auto -m-1 cursor-pointer rounded p-1 text-white/80 hover:text-white"
             >
               <X aria-hidden className="size-4" />
             </button>
