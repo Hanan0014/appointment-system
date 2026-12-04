@@ -4,6 +4,8 @@ import {
 } from './fixtures'
 
 const dialog = (page: Page) => page.getByRole('dialog')
+const slot = (page: Page, doctor: string, label: string) =>
+  page.getByRole('region', { name: doctor, exact: true }).getByRole('button', { name: label })
 const time = (page: Page, name: string) => dialog(page).getByRole('button', { name, exact: true })
 const bookButton = (page: Page) => dialog(page).getByRole('button', { name: 'Book', exact: true })
 
@@ -18,7 +20,7 @@ async function pickPatient(page: Page, name: string) {
 }
 
 async function fill(page: Page, patient = 'Isla Brown') {
-  await dialog(page).getByLabel('Doctor').selectOption('Dr Wilson, GP')
+  await dialog(page).getByLabel('Doctor', { exact: true }).selectOption('Dr Wilson, GP')
   await pickPatient(page, patient)
   await dialog(page).getByLabel('Reason').fill('Cough')
   await time(page, '4:30 pm').click()
@@ -29,8 +31,9 @@ test('books an appointment', async ({ signedIn: page }) => {
   await fill(page)
   await bookButton(page).click()
   await expect(dialog(page)).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Dr Wilson' })).toContainText(
-    '4:30 pm to 5:00 pm',
+  await expect(slot(page, 'Dr Wilson', '4:30 pm Isla Brown, Booked')).toBeVisible()
+  await expect(page.getByRole('status')).toContainText(
+    'Booked: Isla Brown with Dr Wilson, Friday, 11 December 2026 at 4:30 pm.',
   )
 })
 
@@ -39,13 +42,13 @@ test('a double click books once', async ({ signedIn: page }) => {
   await fill(page)
   await bookButton(page).dblclick()
   await expect(dialog(page)).toHaveCount(0)
-  await expect(page.getByText('4:30 pm to 5:00 pm')).toHaveCount(1)
+  await expect(slot(page, 'Dr Wilson', '4:30 pm Isla Brown, Booked')).toHaveCount(1)
 })
 
 test('Book stays disabled until everything is filled in', async ({ signedIn: page }) => {
   await open(page)
   await expect(bookButton(page)).toBeDisabled()
-  await dialog(page).getByLabel('Doctor').selectOption('Dr Wilson, GP')
+  await dialog(page).getByLabel('Doctor', { exact: true }).selectOption('Dr Wilson, GP')
   await expect(bookButton(page)).toBeDisabled()
   await time(page, '4:30 pm').click()
   await expect(bookButton(page)).toBeDisabled()
@@ -72,21 +75,21 @@ test('changing doctor, date or duration clears the chosen time', async ({ signed
 test('a past date gives no times', async ({ signedIn: page }) => {
   await open(page, MONDAY)
   await expect(dialog(page).getByLabel('Date', { exact: true })).toHaveValue(TUESDAY)
-  await dialog(page).getByLabel('Doctor').selectOption('Dr Wilson, GP')
+  await dialog(page).getByLabel('Doctor', { exact: true }).selectOption('Dr Wilson, GP')
   await dialog(page).getByLabel('Date', { exact: true }).fill(MONDAY)
   await expect(dialog(page)).toContainText('No free times.')
 })
 
 test('times earlier today are not offered', async ({ signedIn: page }) => {
   await open(page, TUESDAY)
-  await dialog(page).getByLabel('Doctor').selectOption('Dr Wilson, GP')
+  await dialog(page).getByLabel('Doctor', { exact: true }).selectOption('Dr Wilson, GP')
   await expect(time(page, '10:00 am')).toBeVisible()
   await expect(time(page, '9:45 am')).toHaveCount(0)
 })
 
 test('a cleared date asks for one', async ({ signedIn: page }) => {
   await open(page)
-  await dialog(page).getByLabel('Doctor').selectOption('Dr Wilson, GP')
+  await dialog(page).getByLabel('Doctor', { exact: true }).selectOption('Dr Wilson, GP')
   await dialog(page).getByLabel('Date', { exact: true }).fill('')
   await expect(dialog(page)).toContainText('Choose a doctor and date to see free times.')
 })
@@ -146,7 +149,7 @@ for (const [name, url, where] of [
     if (where === 'save') await fill(page)
     await breakApi(page, url)
     if (where === 'save') await bookButton(page).click()
-    if (where === 'times') await dialog(page).getByLabel('Doctor').selectOption('Dr Wilson, GP')
+    if (where === 'times') await dialog(page).getByLabel('Doctor', { exact: true }).selectOption('Dr Wilson, GP')
     if (where === 'search') await dialog(page).getByLabel('Search patients').fill('x')
     await expect(dialog(page).getByText(OFFLINE)).toBeVisible()
   })
@@ -166,12 +169,15 @@ test('can be tried again after a failed booking', async ({ signedIn: page }) => 
 test('closes with the button and with Escape, booking nothing', async ({ signedIn: page }) => {
   await open(page)
   await fill(page)
-  await dialog(page).getByRole('button', { name: 'Close' }).click()
+  await dialog(page).getByRole('button', { name: 'Close', exact: true }).click()
   await expect(dialog(page)).toHaveCount(0)
   await page.getByRole('button', { name: 'Book appointment' }).click()
   await page.keyboard.press('Escape')
   await expect(dialog(page)).toHaveCount(0)
-  await expect(page.getByText('4:30 pm to 5:00 pm')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Book appointment' }).click()
+  await dialog(page).getByRole('button', { name: 'Close dialog' }).click()
+  await expect(dialog(page)).toHaveCount(0)
+  await expect(slot(page, 'Dr Wilson', /^4:30 pm/)).toHaveCount(0)
 })
 
 test('patient can be changed, and a search can find nobody', async ({ signedIn: page }) => {
@@ -208,10 +214,9 @@ test('a new patient can be added while booking', async ({ signedIn: page }) => {
 
 async function reschedule(page: Page) {
   await page.goto(`/?date=${TUESDAY}`)
-  await page
-    .getByRole('region', { name: 'Dr Wilson' })
-    .getByRole('button', { name: 'Reschedule' })
-    .click()
+  await slot(page, 'Dr Wilson', /Amara Jones, Booked$/).click()
+  await dialog(page).getByRole('button', { name: 'Reschedule' }).click()
+  await expect(dialog(page)).toHaveAccessibleName('Reschedule appointment')
 }
 
 test('reschedules an appointment', async ({ signedIn: page }) => {
@@ -222,9 +227,8 @@ test('reschedules an appointment', async ({ signedIn: page }) => {
   await time(page, '4:15 pm').click()
   await dialog(page).getByRole('button', { name: 'Save new time' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Friday, 11 December 2026')
-  await expect(page.getByRole('region', { name: 'Dr Wilson' })).toContainText(
-    '4:15 pm to 5:00 pm',
-  )
+  await expect(slot(page, 'Dr Wilson', '4:15 pm Amara Jones, Booked')).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('Moved: Amara Jones with Dr Wilson')
 })
 
 test('rescheduling something a colleague cancelled explains why', async ({

@@ -25,6 +25,11 @@ export default defineConfig({
     timezoneId: 'Asia/Colombo', // not the clinic's, on purpose
     actionTimeout: 5_000,
     screenshot: 'only-on-failure',
+    // A fake microphone that plays a tone, so voice input can be tested.
+    permissions: ['microphone'],
+    launchOptions: {
+      args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+    },
   },
   webServer: [
     {

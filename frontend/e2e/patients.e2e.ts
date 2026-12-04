@@ -24,6 +24,9 @@ test('adds a patient', async ({ signedIn: page }) => {
   await add(page).click()
   await expect(form(page)).toHaveCount(0)
   await expect(page.getByText('yara@example.com')).toBeVisible()
+  await expect(page.getByRole('status')).toHaveText('Added Yara Test.')
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(page.getByRole('status')).toBeEmpty()
 })
 
 test('the new patient form can be closed', async ({ signedIn: page }) => {
@@ -70,7 +73,9 @@ test('edits every field, then clears the email', async ({ signedIn: page }) => {
   await page.getByLabel('Date of birth').fill('1980-01-01')
   await page.getByLabel('Email (optional)').fill('n@example.com')
   await page.getByRole('button', { name: 'Save changes' }).click()
-  await expect(page.getByText('0491 571 804, born 1980-01-01, n@example.com')).toBeVisible()
+  await expect(page.getByText('Born 1 January 1980')).toBeVisible()
+  await expect(page.getByText('0491 571 804')).toBeVisible()
+  await expect(page.getByText('n@example.com')).toBeVisible()
   await page.getByRole('button', { name: 'Edit Nimal Perera' }).click()
   await page.getByLabel('Email (optional)').fill('')
   await page.getByRole('button', { name: 'Save changes' }).click()

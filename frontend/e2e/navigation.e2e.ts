@@ -15,6 +15,15 @@ for (const start of ['/', '/doctors', '/patients']) {
     }
   })
 
+  test(`the skip link on ${start} jumps past the header`, async ({ signedIn: page }) => {
+    await page.goto(start)
+    await page.keyboard.press('Tab')
+    const skip = page.getByRole('link', { name: 'Skip to main content' })
+    await expect(skip).toBeFocused()
+    await skip.click()
+    await expect(page).toHaveURL(new RegExp(`${start === '/' ? '/' : start}#main$`))
+  })
+
   test(`sign out works from ${start}`, async ({ signedIn: page }) => {
     await page.goto(start)
     await page.getByRole('button', { name: 'Sign out' }).click()

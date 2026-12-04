@@ -23,6 +23,9 @@ export function recordControls() {
     if (/^\d+:\d\d [ap]m$/.test(name)) name = '(free time)'
     else if (/^\d+:\d\d [ap]m, /.test(name)) name = '(suggested time)'
     else if (element.closest('[aria-label="Matching patients"]')) name = '(patient result)'
+    else if (/^Book \d+:\d\d [ap]m with /.test(name)) name = '(free time on the schedule)'
+    else if (/^\d+:\d\d [ap]m .+, (Booked|Completed|Cancelled)$/.test(name)) name = '(appointment)'
+    else if (/^Stop \(\d+s\)$/.test(name)) name = 'Stop (seconds left)'
     else if (/^Edit ./.test(name)) name = 'Edit (patient)'
     const area = element.closest('dialog')
       ? 'dialog'

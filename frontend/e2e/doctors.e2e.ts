@@ -61,7 +61,9 @@ test('edits name, specialty and active', async ({ signedIn: page }) => {
   await item(page, 'Dr Rossi').getByLabel('Specialty').fill('Surgery')
   await item(page, 'Dr Rossi').getByLabel('Active').uncheck()
   await button(page, 'Dr Rossi', 'Save changes').click()
-  await expect(item(page, 'Dr Russo')).toContainText('(inactive)')
+  await expect(item(page, 'Dr Russo')).toContainText('Inactive')
+  await expect(page.getByRole('status').first()).toContainText('Saved Dr Russo.')
+  await page.getByRole('button', { name: 'Dismiss' }).click()
   await expect(item(page, 'Dr Russo')).toContainText('Surgery')
 })
 
@@ -96,7 +98,7 @@ test('changes hours, and free times follow', async ({ signedIn: page }) => {
   await page.goto(`/?date=${FRIDAY}`)
   await page.getByRole('button', { name: 'Book appointment' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Doctor').selectOption('Dr Wilson, GP')
+  await dialog.getByLabel('Doctor', { exact: true }).selectOption('Dr Wilson, GP')
   await expect(dialog.locator('[aria-pressed]')).toHaveText(['1:00 pm'])
 })
 
@@ -144,6 +146,8 @@ for (const value of ['09:10', '']) {
 
 test('hours that fail to load cannot be saved over', async ({ signedIn: page }) => {
   await breakApi(page, '**/working-hours')
+  await page.reload()
+  await expect(item(page, 'Dr Wilson')).toContainText('Hours could not be loaded.')
   await button(page, 'Dr Wilson', 'Working hours').click()
   await expect(item(page, 'Dr Wilson').getByRole('alert')).toHaveText(OFFLINE)
   await expect(button(page, 'Dr Wilson', 'Save hours')).toBeDisabled()

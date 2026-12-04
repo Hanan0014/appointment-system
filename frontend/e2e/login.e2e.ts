@@ -98,3 +98,14 @@ test('an unknown address goes to sign in', async ({ page }) => {
   await page.goto('/nowhere')
   await expect(page).toHaveURL('/login')
 })
+
+test('five wrong passwords lock sign in for a while', async ({ page }) => {
+  for (let n = 0; n < 5; n++) {
+    await signIn(page, EMAIL, 'wrong')
+    await expect(page.getByRole('alert')).toHaveText('Wrong email or password.')
+  }
+  await signIn(page)
+  await expect(page.getByRole('alert')).toHaveText(
+    'Too many failed sign-in attempts. Try again in 15 minutes.',
+  )
+})

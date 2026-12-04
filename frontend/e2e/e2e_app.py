@@ -8,10 +8,11 @@ from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.ai.intent import BookingIntent, ProviderError
-from app.ai.providers import get_provider
+from app import limits
+from app.ai.providers import get_provider, get_transcriber
 from app.clock import get_now
 from app.config import settings
-from app.db import engine, get_db
+from app.db import Base, engine, get_db
 from app.main import app
 from seed import delete_all, seed
 
@@ -55,11 +56,23 @@ def skip_disk_sync(connection, _record) -> None:
     connection.execute("PRAGMA synchronous=OFF")
 
 
+class FakeVoice:
+    def transcribe(self, audio: bytes, content_type: str, hint: str) -> str:
+        return "Dr Wilson on Friday, 30 minutes"
+
+
 app.dependency_overrides[get_now] = lambda: NOW
 app.dependency_overrides[get_provider] = lambda: FakeAI()
+app.dependency_overrides[get_transcriber] = lambda: FakeVoice()
+
+
+# Start from empty tables built from the current models, in case the models changed.
+Base.metadata.drop_all(engine)
+Base.metadata.create_all(engine)
 
 
 @app.post("/e2e/reset")
 def reset(db: Session = Depends(get_db)) -> None:
     delete_all(db)
     seed(db, NOW)
+    limits.clear_all()

@@ -32,7 +32,9 @@ test('a suggested time can be checked and booked', async ({ signedIn: page }) =>
   await expect(book).toBeDisabled() // the AI never chooses the patient
   await dialog(page).getByRole('button', { name: /Grace Murphy/ }).click()
   await book.click()
-  await expect(page.getByRole('region', { name: 'Dr Perera' })).toContainText('Check up')
+  await expect(
+    page.getByRole('region', { name: 'Dr Perera', exact: true }).getByRole('button', { name: '9:15 am Grace Murphy, Booked' }),
+  ).toBeVisible()
   await expect(input(page)).toHaveValue('')
 })
 
@@ -122,3 +124,12 @@ for (const name of ['switched off', 'unreachable']) {
     await expect(dialog(page)).toBeVisible()
   })
 }
+
+test('ten requests a minute, then a polite wait', async ({ signedIn: page }) => {
+  for (let n = 0; n < 10; n++) {
+    await ask(page, `normal request ${n}`)
+    await expect(box(page)).toContainText('Found')
+  }
+  await ask(page, 'one more')
+  await expect(box(page).getByRole('alert')).toContainText('Please wait')
+})
